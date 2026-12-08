@@ -19,4 +19,10 @@ export const lookupText = (body) => req('/lookup/text', { method: 'POST', body: 
 // d: { series, issue, coverDate, publisher, creators, coverPrice, variant, barcode, gcdId, scanMethod }
 export const saveComic = (d) => req('/save', { method: 'POST', body: JSON.stringify(d) });
 
+// Everything confirmed so far, newest first: [{ ...fields, scanMethod, scannedAt, saved }]
+export const listScans = () => req('/scans').then((r) => r.scans);
+
 export const exportUrl = (kind) => `/api/export/${kind}`;
+
+// Public GCD page for an issue, to check a lookup match by eye
+export const gcdUrl = (id) => `https://www.comics.org/issue/${encodeURIComponent(id)}/`;

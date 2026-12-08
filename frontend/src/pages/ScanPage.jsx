@@ -3,8 +3,9 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/com
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { RunLog, MethodBadge } from '@/components/bits';
-import { lookupBarcode, lookupText, saveComic } from '@/lib/api';
+import { lookupBarcode, lookupText, saveComic, gcdUrl } from '@/lib/api';
 import { readCover, guessFields } from '@/lib/ocr';
+import { decodePhoto } from '@/lib/barcode';
 import { useRunner } from '@/lib/use-runner';
 
 const input = 'w-full text-xs px-3 py-2 border font-mono bg-background';
@@ -26,7 +27,12 @@ function Review({ method, fields, setFields, onSaved }) {
     <Card className="mt-6">
       <CardHeader>
         <CardTitle>Review <MethodBadge method={method} /></CardTitle>
-        <CardDescription>Check the details, fix anything wrong, then save.</CardDescription>
+        <CardDescription>
+          Check the details, fix anything wrong, then save.{' '}
+          {fields.gcdId
+            ? <a className="underline underline-offset-2" href={gcdUrl(fields.gcdId)} target="_blank" rel="noreferrer">Matched on GCD ↗ check it</a>
+            : 'No GCD match, details are as read or typed.'}
+        </CardDescription>
       </CardHeader>
       <CardContent>
         <form onSubmit={save} className="space-y-3">
@@ -82,6 +88,22 @@ function BarcodeTab({ onResult }) {
   };
   useEffect(() => stop, []);
 
+  const found = async (code, log) => {
+    log(`Read ${code}, looking up…`);
+    const r = await lookupBarcode(code).catch(() => ({ matches: [] }));
+    if (!r.supported) log('GCD has no barcode search: fill in the details by hand.');
+    onResult({ ...EMPTY, ...(r.matches?.[0] ?? {}), barcode: code });
+  };
+
+  const pickPhoto = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    runner.run(async (log) => {
+      log('Reading barcode…');
+      await found(await decodePhoto(file), log);
+    });
+  };
+
   const start = () => runner.run(async (log) => {
     const detector = new window.BarcodeDetector({ formats: ['ean_13', 'upc_a', 'upc_e', 'ean_8'] });
     stream.current = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
@@ -94,25 +116,26 @@ function BarcodeTab({ onResult }) {
       const [hit] = await detector.detect(video.current).catch(() => []);
       if (hit) {
         stop();
-        log(`Read ${hit.rawValue}, looking up…`);
-        const r = await lookupBarcode(hit.rawValue).catch(() => ({ matches: [] }));
-        if (!r.supported) log('GCD has no barcode search: fill in the details by hand.');
-        onResult({ ...EMPTY, ...(r.matches?.[0] ?? {}), barcode: hit.rawValue });
+        await found(hit.rawValue, log);
         return;
       }
       await new Promise((r) => setTimeout(r, 250));
     }
   });
 
-  if (!supported) {
-    return <p className="text-xs text-muted-foreground">This browser has no Barcode Detection API. Use Cover text or Manual.</p>;
-  }
   return (
     <div className="space-y-3">
+      {!supported && (
+        <p className="text-xs text-muted-foreground">Live camera scanning needs a secure page (https) in this browser. Take a photo of the barcode instead.</p>
+      )}
       <video ref={video} playsInline muted className={`w-full border ${active ? '' : 'hidden'}`} />
-      {active
+      {supported && (active
         ? <Button variant="outline" onClick={stop}>Stop camera</Button>
-        : <Button variant="outline" onClick={start} disabled={runner.busy}>Start camera</Button>}
+        : <Button variant="outline" onClick={start} disabled={runner.busy}>Start camera</Button>)}
+      <div>
+        <p className="text-xs text-muted-foreground mb-2">Or photograph the barcode:</p>
+        <input type="file" accept="image/*" capture="environment" onChange={pickPhoto} disabled={runner.busy} className="text-xs" />
+      </div>
       <RunLog runner={runner} />
     </div>
   );

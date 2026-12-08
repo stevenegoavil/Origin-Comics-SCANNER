@@ -5,7 +5,7 @@ We are at prototype phase - Ideas will change with time.
 
 ## Current status (2026-12-08)
 
-**Built:** the JavaScript backend (Node + Express) in the `prototype` folder. Smoke test passes (see `test/README.md`).
+**Built:** the JavaScript backend (Node + Express) in the `backend` folder. Smoke test passes (see `backend/test/README.md`). The React frontend is in the `frontend` folder (see `frontend/README.md`).
 - `POST /api/lookup/text` searches GCD by title, issue and year (OCR path).
 - `GET /api/lookup/barcode/:code` reports `supported:false`, because the GCD API docs list no barcode search. Barcode scans go to the manual fallback for now.
 - `POST /api/save` writes one row and returns success only after the write completes. A failed write returns an error.

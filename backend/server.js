@@ -19,6 +19,9 @@ const wrap = (fn) => (req, res) =>
 
 app.get('/api/health', (_req, res) => res.json({ ok: true }));
 
+// Everything confirmed so far, newest first (for the frontend History tab)
+app.get('/api/scans', (_req, res) => res.json({ ok: true, scans: store.all().reverse() }));
+
 // Layer 3: lookups
 app.post('/api/lookup/text', wrap(async (req, res) => {
   const matches = await gcd.searchByText(req.body || {});

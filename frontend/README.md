@@ -11,7 +11,7 @@ Mobile-first React app for scanning comics into the log. Same scaffold as the Cr
 
 ## Backend
 
-Matches `../server.js`: `POST /api/lookup/text`, `GET /api/lookup/barcode/:code`, `POST /api/save`, `GET /api/export/csv|xlsx`. In dev, `/api` is proxied to `http://localhost:3000` (`API_TARGET` overrides). Start the backend first with `npm start` in the parent folder.
+Matches `../backend/server.js`: `POST /api/lookup/text`, `GET /api/lookup/barcode/:code`, `POST /api/save`, `GET /api/export/csv|xlsx`. In dev, `/api` is proxied to `http://localhost:3000` (`API_TARGET` overrides). Start the backend first with `npm start` in the `backend` folder.
 
 ## Run
 
