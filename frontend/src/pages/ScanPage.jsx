@@ -2,7 +2,7 @@ import { useState, useRef, useEffect } from 'react';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
-import { RunLog, MethodBadge } from '@/components/bits';
+import { RunLog, MethodBadge, PhotoButton } from '@/components/bits';
 import { lookupBarcode, lookupText, saveComic, gcdUrl } from '@/lib/api';
 import { readCover, guessFields } from '@/lib/ocr';
 import { decodePhoto } from '@/lib/barcode';
@@ -95,9 +95,7 @@ function BarcodeTab({ onResult }) {
     onResult({ ...EMPTY, ...(r.matches?.[0] ?? {}), barcode: code });
   };
 
-  const pickPhoto = (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const pickPhoto = (file) => {
     runner.run(async (log) => {
       log('Reading barcode…');
       await found(await decodePhoto(file), log);
@@ -130,12 +128,9 @@ function BarcodeTab({ onResult }) {
       )}
       <video ref={video} playsInline muted className={`w-full border ${active ? '' : 'hidden'}`} />
       {supported && (active
-        ? <Button variant="outline" onClick={stop}>Stop camera</Button>
-        : <Button variant="outline" onClick={start} disabled={runner.busy}>Start camera</Button>)}
-      <div>
-        <p className="text-xs text-muted-foreground mb-2">Or photograph the barcode:</p>
-        <input type="file" accept="image/*" capture="environment" onChange={pickPhoto} disabled={runner.busy} className="text-xs" />
-      </div>
+        ? <Button variant="secondary" size="lg" className="w-full h-12 text-sm" onClick={stop}>Stop camera</Button>
+        : <Button variant="secondary" size="lg" className="w-full h-12 text-sm" onClick={start} disabled={runner.busy}>Start live camera scan</Button>)}
+      <PhotoButton onFile={pickPhoto} disabled={runner.busy}>Scan barcode (take photo)</PhotoButton>
       <RunLog runner={runner} />
     </div>
   );
@@ -143,9 +138,7 @@ function BarcodeTab({ onResult }) {
 
 function OcrTab({ onResult }) {
   const runner = useRunner();
-  const pick = (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const pick = (file) => {
     runner.run(async (log) => {
       log('Reading cover text…');
       const text = await readCover(file);
@@ -160,7 +153,7 @@ function OcrTab({ onResult }) {
   return (
     <div className="space-y-3">
       <p className="text-xs text-muted-foreground">For vintage comics without a barcode. Take a photo of the cover; title, issue and date are read with Tesseract.</p>
-      <input type="file" accept="image/*" capture="environment" onChange={pick} disabled={runner.busy} className="text-xs" />
+      <PhotoButton onFile={pick} disabled={runner.busy}>Scan cover (take photo)</PhotoButton>
       <RunLog runner={runner} />
     </div>
   );
@@ -190,7 +183,7 @@ export default function ScanPage() {
             <TabsContent value="barcode" className="pt-4"><BarcodeTab onResult={show('barcode')} /></TabsContent>
             <TabsContent value="ocr" className="pt-4"><OcrTab onResult={show('ocr')} /></TabsContent>
             <TabsContent value="manual" className="pt-4">
-              <Button variant="outline" onClick={() => show('manual')({ ...EMPTY })}>Enter by hand</Button>
+              <Button variant="secondary" size="lg" className="w-full h-12 text-sm" onClick={() => show('manual')({ ...EMPTY })}>Enter by hand</Button>
             </TabsContent>
           </Tabs>
         </CardContent>

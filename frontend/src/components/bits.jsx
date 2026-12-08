@@ -1,5 +1,7 @@
+import { useRef } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
 
 export function MethodBadge({ method }) {
   const variant = method === 'barcode' ? 'default' : method === 'ocr' ? 'secondary' : 'outline';
@@ -29,5 +31,29 @@ export function RunLog({ runner }) {
       {runner.busy && <div className="text-muted-foreground">working…</div>}
       {runner.error && <div className="text-destructive break-words">{runner.error}</div>}
     </div>
+  );
+}
+
+// A soft push button that opens the phone camera and hands back the photo.
+export function PhotoButton({ children, onFile, disabled }) {
+  const input = useRef(null);
+  return (
+    <>
+      <input
+        ref={input}
+        type="file"
+        accept="image/*"
+        capture="environment"
+        className="hidden"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          e.target.value = '';
+          if (file) onFile(file);
+        }}
+      />
+      <Button variant="secondary" size="lg" className="w-full h-12 text-sm" disabled={disabled} onClick={() => input.current?.click()}>
+        {children}
+      </Button>
+    </>
   );
 }
