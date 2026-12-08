@@ -9,28 +9,51 @@ import ExportPage from '@/pages/ExportPage';
 
 const link = ({ isActive }) => `text-xs uppercase tracking-wide ${isActive ? 'text-foreground' : 'text-muted-foreground'}`;
 
-function ThemeToggle() {
-  const [theme, setTheme] = useState(currentTheme);
-  const next = theme === 'dark' ? 'light' : 'dark';
+function ThemeToggle({ theme, set }) {
+  const next = theme === 'light' ? 'dark' : 'light';
   return (
-    <Button variant="outline" size="sm" onClick={() => { applyTheme(next); setTheme(next); }}>
-      {next === 'dark' ? 'Dark mode' : 'Light mode'}
-    </Button>
+    <div className="flex items-center gap-2">
+      <button
+        type="button"
+        aria-label="Origin Comics theme"
+        title="Origin Comics theme"
+        aria-pressed={theme === 'origin'}
+        onClick={() => set(theme === 'origin' ? 'dark' : 'origin')}
+        className="size-8 shrink-0 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring transition-transform active:scale-90"
+      >
+        <img src="/logo-icon.png" alt="" className="size-full" />
+      </button>
+      <Button variant="outline" size="sm" onClick={() => set(next)}>
+        {next === 'dark' ? 'Dark mode' : 'Light mode'}
+      </Button>
+    </div>
   );
 }
 
+function Title({ theme }) {
+  if (theme === 'origin') {
+    return (
+      <h1 className="flex items-center gap-3 font-origin font-black uppercase leading-[0.88] text-[2.6rem]">
+        <img src="/mascot.png" alt="" className="h-20 w-auto shrink-0" />
+        <span>
+          <span className="block text-white">Origin</span>
+          <span className="block text-[#800000]">Comics</span>
+        </span>
+      </h1>
+    );
+  }
+  return <h1 className="text-3xl font-serif text-foreground">Ero-jiji エロ爺 Comics-SCAN</h1>;
+}
+
 export default function App() {
+  const [theme, setTheme] = useState(currentTheme);
+  const set = (t) => { applyTheme(t); setTheme(t); };
   return (
     <div className="max-w-3xl mx-auto px-6 py-10">
       <header className="mb-8">
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <h1 className="text-3xl font-serif text-foreground">Ero-jiji エロ爺 Comics-SCAN</h1>
-            <p className="text-xs uppercase tracking-wide text-muted-foreground -mt-1">
-              Scan · identify · log
-            </p>
-          </div>
-          <ThemeToggle />
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <Title theme={theme} />
+          <ThemeToggle theme={theme} set={set} />
         </div>
         <nav className="flex gap-5 mt-5 pt-3 border-t">
           <NavLink to="/" end className={link}>Scan</NavLink>

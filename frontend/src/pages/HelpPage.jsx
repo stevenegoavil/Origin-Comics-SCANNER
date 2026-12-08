@@ -2,10 +2,10 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/com
 
 const Step = ({ n, title, children }) => (
   <div className="flex gap-3 py-3 border-b last:border-b-0">
-    <span className="text-xs text-muted-foreground w-4 shrink-0">{n}</span>
+    <span className="text-sm text-muted-foreground w-4 shrink-0">{n}</span>
     <div>
-      <div className="text-xs font-medium">{title}</div>
-      <div className="text-xs text-muted-foreground mt-1 leading-relaxed">{children}</div>
+      <div className="text-base font-medium">{title}</div>
+      <div className="text-sm text-muted-foreground mt-1 leading-relaxed">{children}</div>
     </div>
   </div>
 );
@@ -45,7 +45,7 @@ export default function HelpPage() {
           <Step n="·" title="Barcode">Reads the barcode number from a photo. Fastest for modern comics.</Step>
           <Step n="·" title="Cover text">Reads the title, issue number and date printed on the cover. Best guess only, so always review it.</Step>
           <Step n="·" title="Manual">Type the details by hand. Use it when a photo can't be read.</Step>
-          <p className="text-xs text-muted-foreground pt-3">Each saved row records which of these was used.</p>
+          <p className="text-sm text-muted-foreground pt-3">Each saved row records which of these was used.</p>
         </CardContent>
       </Card>
 

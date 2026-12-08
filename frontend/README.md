@@ -11,7 +11,7 @@ Mobile-first React app for scanning comics into the log. Same scaffold as the Cr
 | `/export` | Explains what is saved and where, and downloads the notes file (.csv) or the .xlsx. |
 | `/help` | The scan steps, scan types and a troubleshooting list. |
 
-A button in the header switches light and dark mode (saved in the browser).
+A button in the header switches light and dark mode (saved in the browser). The small round logo next to it switches to the Origin Comics theme (red, black and gold); press it again to go back to dark.
 
 ## Backend
 

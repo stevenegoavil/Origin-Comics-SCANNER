@@ -86,5 +86,11 @@ app.get('/api/export/xlsx', wrap(async (_req, res) => {
 }));
 
 const PORT = process.env.PORT || 3000;
-if (require.main === module) app.listen(PORT, () => console.log(`Ero Jiji Comics-SCAN on :${PORT}`));
+if (require.main === module) {
+  app.listen(PORT, () => {
+    console.log(`Ero Jiji Comics-SCAN on :${PORT}`);
+    console.log(`Saving to: ${process.env.SAVE_TARGET || 'csv'}${(process.env.SAVE_TARGET || 'csv') === 'csv' ? ' (data/scans.csv)' : ''}`);
+    gcd.checkLogin().then(console.log);
+  });
+}
 module.exports = app;

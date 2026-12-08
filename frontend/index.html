@@ -7,9 +7,9 @@
       // Set the theme before first paint so there is no white flash in dark mode.
       try {
         var t = localStorage.getItem('theme');
-        if (t === 'dark' || (!t && matchMedia('(prefers-color-scheme: dark)').matches)) {
-          document.documentElement.classList.add('dark');
-        }
+        var c = document.documentElement.classList;
+        if (t === 'origin') { c.add('dark'); c.add('origin'); }
+        else if (t === 'dark' || (!t && matchMedia('(prefers-color-scheme: dark)').matches)) { c.add('dark'); }
       } catch (e) {}
     </script>
     <title>Ero-jiji Comics-SCAN</title>

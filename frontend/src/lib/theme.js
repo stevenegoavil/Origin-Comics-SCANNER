@@ -1,11 +1,16 @@
-// Light/dark mode. Saved in this browser; falls back to the phone's own setting.
+// Themes: 'light', 'dark', and 'origin' (the red, black and gold shop theme).
+// Saved in this browser; the first visit follows the phone's own light or dark setting.
+// 'origin' is a dark theme, so it also carries the 'dark' class that the dark: styles use.
 const KEY = 'theme';
 
 export function currentTheme() {
-  return document.documentElement.classList.contains('dark') ? 'dark' : 'light';
+  const c = document.documentElement.classList;
+  return c.contains('origin') ? 'origin' : c.contains('dark') ? 'dark' : 'light';
 }
 
 export function applyTheme(theme) {
-  document.documentElement.classList.toggle('dark', theme === 'dark');
+  const c = document.documentElement.classList;
+  c.toggle('dark', theme === 'dark' || theme === 'origin');
+  c.toggle('origin', theme === 'origin');
   try { localStorage.setItem(KEY, theme); } catch { /* private mode: just not remembered */ }
 }

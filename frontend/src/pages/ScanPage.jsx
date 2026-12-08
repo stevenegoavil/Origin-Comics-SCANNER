@@ -8,7 +8,7 @@ import { readCover, guessFields } from '@/lib/ocr';
 import { decodePhoto } from '@/lib/barcode';
 import { useRunner } from '@/lib/use-runner';
 
-const input = 'w-full text-xs px-3 py-2 border font-mono bg-background';
+const input = 'w-full text-base px-3 py-3 mt-1 border font-mono bg-background';
 const EMPTY = { series: '', issue: '', coverDate: '', publisher: '', creators: '', coverPrice: '', variant: '', barcode: '', gcdId: '' };
 
 function Review({ method, fields, setFields, onSaved }) {
@@ -36,37 +36,37 @@ function Review({ method, fields, setFields, onSaved }) {
       </CardHeader>
       <CardContent>
         <form onSubmit={save} className="space-y-3">
-          <label className="block text-xs text-muted-foreground">Series
+          <label className="block text-sm text-muted-foreground">Series
             <input className={input} value={fields.series} onChange={set('series')} required />
           </label>
           <div className="grid grid-cols-2 gap-3">
-            <label className="block text-xs text-muted-foreground">Issue
+            <label className="block text-sm text-muted-foreground">Issue
               <input className={input} value={fields.issue} onChange={set('issue')} required />
             </label>
-            <label className="block text-xs text-muted-foreground">Cover date
+            <label className="block text-sm text-muted-foreground">Cover date
               <input className={input} value={fields.coverDate} onChange={set('coverDate')} />
             </label>
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <label className="block text-xs text-muted-foreground">Publisher
+            <label className="block text-sm text-muted-foreground">Publisher
               <input className={input} value={fields.publisher} onChange={set('publisher')} />
             </label>
-            <label className="block text-xs text-muted-foreground">Barcode
+            <label className="block text-sm text-muted-foreground">Barcode
               <input className={input} value={fields.barcode} onChange={set('barcode')} />
             </label>
           </div>
           <div className="grid grid-cols-3 gap-3">
-            <label className="block text-xs text-muted-foreground">Creators
+            <label className="block text-sm text-muted-foreground">Creators
               <input className={input} value={fields.creators} onChange={set('creators')} />
             </label>
-            <label className="block text-xs text-muted-foreground">Cover price
+            <label className="block text-sm text-muted-foreground">Cover price
               <input className={input} value={fields.coverPrice} onChange={set('coverPrice')} />
             </label>
-            <label className="block text-xs text-muted-foreground">Variant
+            <label className="block text-sm text-muted-foreground">Variant
               <input className={input} value={fields.variant} onChange={set('variant')} />
             </label>
           </div>
-          <Button type="submit" variant="outline" disabled={runner.busy}>Save</Button>
+          <Button type="submit" variant="secondary" size="lg" className="w-full h-12 text-base" disabled={runner.busy}>Save</Button>
         </form>
         <RunLog runner={runner} />
       </CardContent>
@@ -124,12 +124,12 @@ function BarcodeTab({ onResult }) {
   return (
     <div className="space-y-3">
       {!supported && (
-        <p className="text-xs text-muted-foreground">Live camera scanning needs a secure page (https) in this browser. Take a photo of the barcode instead.</p>
+        <p className="text-sm text-muted-foreground">Live camera scanning needs a secure page (https) in this browser. Take a photo of the barcode instead.</p>
       )}
       <video ref={video} playsInline muted className={`w-full border ${active ? '' : 'hidden'}`} />
       {supported && (active
-        ? <Button variant="secondary" size="lg" className="w-full h-12 text-sm" onClick={stop}>Stop camera</Button>
-        : <Button variant="secondary" size="lg" className="w-full h-12 text-sm" onClick={start} disabled={runner.busy}>Start live camera scan</Button>)}
+        ? <Button variant="secondary" size="lg" className="w-full h-14 text-base" onClick={stop}>Stop camera</Button>
+        : <Button variant="secondary" size="lg" className="w-full h-14 text-base" onClick={start} disabled={runner.busy}>Start live camera scan</Button>)}
       <PhotoButton onFile={pickPhoto} disabled={runner.busy}>Scan barcode (take photo)</PhotoButton>
       <RunLog runner={runner} />
     </div>
@@ -152,7 +152,7 @@ function OcrTab({ onResult }) {
   };
   return (
     <div className="space-y-3">
-      <p className="text-xs text-muted-foreground">For vintage comics without a barcode. Take a photo of the cover; title, issue and date are read with Tesseract.</p>
+      <p className="text-sm text-muted-foreground">For vintage comics without a barcode. Take a photo of the cover; title, issue and date are read with Tesseract.</p>
       <PhotoButton onFile={pick} disabled={runner.busy}>Scan cover (take photo)</PhotoButton>
       <RunLog runner={runner} />
     </div>
@@ -183,7 +183,7 @@ export default function ScanPage() {
             <TabsContent value="barcode" className="pt-4"><BarcodeTab onResult={show('barcode')} /></TabsContent>
             <TabsContent value="ocr" className="pt-4"><OcrTab onResult={show('ocr')} /></TabsContent>
             <TabsContent value="manual" className="pt-4">
-              <Button variant="secondary" size="lg" className="w-full h-12 text-sm" onClick={() => show('manual')({ ...EMPTY })}>Enter by hand</Button>
+              <Button variant="secondary" size="lg" className="w-full h-14 text-base" onClick={() => show('manual')({ ...EMPTY })}>Enter by hand</Button>
             </TabsContent>
           </Tabs>
         </CardContent>

@@ -24,7 +24,7 @@ export default function ExportPage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <Button variant="secondary" size="lg" className="w-full h-12 text-sm" render={<a href={exportUrl('csv')} download />}>Download notes file (.csv)</Button>
+          <Button variant="secondary" size="lg" className="w-full h-14 text-base" render={<a href={exportUrl('csv')} download />}>Download notes file (.csv)</Button>
         </CardContent>
       </Card>
 
@@ -37,7 +37,7 @@ export default function ExportPage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <Button variant="secondary" size="lg" className="w-full h-12 text-sm" render={<a href={exportUrl('xlsx')} download />}>Download Excel file (.xlsx)</Button>
+          <Button variant="secondary" size="lg" className="w-full h-14 text-base" render={<a href={exportUrl('xlsx')} download />}>Download Excel file (.xlsx)</Button>
         </CardContent>
       </Card>
     </div>

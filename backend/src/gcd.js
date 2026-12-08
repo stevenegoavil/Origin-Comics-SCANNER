@@ -29,6 +29,7 @@ async function gcdGet(path) {
   if (!res.ok) {
     const e = new Error(`GCD responded ${res.status}`);
     e.status = res.status === 404 ? 404 : 502;
+    e.gcdStatus = res.status;
     throw e;
   }
   return res.json();
@@ -82,4 +83,22 @@ async function searchByBarcode() {
   return { supported: false, matches: [] };
 }
 
-module.exports = { searchByText, getIssue, searchByBarcode, normalize };
+// Startup check: one small authenticated request, so a bad login shows up when the server
+// starts and not on the first scan. Uses 1 of the per-minute GCD requests.
+async function checkLogin() {
+  const hasLogin = Boolean(process.env.GCD_USER && process.env.GCD_PASS);
+  if (!hasLogin) {
+    return 'GCD login: none set in .env, using anonymous access (30 lookups an hour).';
+  }
+  try {
+    await gcdGet('/publisher/519/');
+    return `GCD login: OK for ${process.env.GCD_USER} (${MAX_PER_MIN} lookups a minute, 2,000 a day).`;
+  } catch (e) {
+    if (e.gcdStatus === 401 || e.gcdStatus === 403) {
+      return `GCD login: REJECTED (${e.gcdStatus}). Check GCD_USER and GCD_PASS in .env, and that you clicked the confirmation link in the GCD email.`;
+    }
+    return `GCD login: could not be checked (${e.message}). Check your internet connection.`;
+  }
+}
+
+module.exports = { searchByText, getIssue, searchByBarcode, normalize, checkLogin };

@@ -18,20 +18,20 @@ export default function HistoryPage() {
 
   return (
     <div className="space-y-3">
-      <p className="text-xs text-muted-foreground">{rows.length} scanned, newest first</p>
+      <p className="text-sm text-muted-foreground">{rows.length} scanned, newest first</p>
       {rows.map((r, i) => (
         <Card key={i} size="sm">
           <CardContent className="flex justify-between items-start gap-4">
             <div className="min-w-0">
-              <div className="text-sm">
+              <div className="text-base">
                 {r.gcdId
                   ? <a className="underline underline-offset-2" href={gcdUrl(r.gcdId)} target="_blank" rel="noreferrer">{r.series} #{r.issue}</a>
                   : <>{r.series} #{r.issue}</>}
               </div>
-              <div className="text-xs text-muted-foreground break-words">
+              <div className="text-sm text-muted-foreground break-words">
                 {[r.publisher, r.coverDate, r.barcode].filter(Boolean).join(' · ')}
               </div>
-              <div className="text-xs text-muted-foreground">{new Date(r.scannedAt).toLocaleString()}</div>
+              <div className="text-sm text-muted-foreground">{new Date(r.scannedAt).toLocaleString()}</div>
             </div>
             <div className="flex flex-col gap-1 items-end shrink-0">
               <MethodBadge method={r.scanMethod} />
