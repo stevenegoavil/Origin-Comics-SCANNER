@@ -43,6 +43,17 @@ app.post('/api/save', wrap(async (req, res) => {
   if (!SCAN_METHODS.includes(d.scanMethod)) {
     return res.status(400).json({ ok: false, error: `scanMethod must be one of: ${SCAN_METHODS.join(', ')}` });
   }
+  const target = process.env.SAVE_TARGET || 'csv';
+  if (target === 'csv') {
+    try {
+      store.appendCsv(toRow(d));
+    } catch (e) {
+      store.add({ ...d, saved: false });
+      return res.status(500).json({ ok: false, error: `Notes file write failed: ${e.message}. Nothing saved.` });
+    }
+    store.add({ ...d, saved: true });
+    return res.json({ ok: true, message: 'Saved to notes file (scans.csv)' });
+  }
   try {
     await sheets.appendRow(toRow(d));
   } catch (e) {
@@ -52,6 +63,12 @@ app.post('/api/save', wrap(async (req, res) => {
   store.add({ ...d, saved: true });
   res.json({ ok: true, message: 'Saved to Google Sheets' });
 }));
+
+app.get('/api/export/csv', (_req, res) => {
+  const f = store.csvPath();
+  if (!require('fs').existsSync(f)) return res.status(404).json({ ok: false, error: 'No notes file yet' });
+  res.download(f, 'scans.csv');
+});
 
 // Fallback: manual .xlsx dump of everything confirmed this far
 app.get('/api/export/xlsx', wrap(async (_req, res) => {
