@@ -32,8 +32,8 @@ export default function ExportPage() {
         <CardHeader>
           <CardTitle>Excel file (.xlsx)</CardTitle>
           <CardDescription>
-            A ready-made Excel sheet of the scans confirmed since the backend was last started, including any that failed to save,
-            marked in an "In Sheet" column. Use it as a quick manual copy if you'd rather not open the .csv.
+            A ready-made Excel sheet of every scan you've confirmed, including any that failed to save,
+            marked in an "In Sheet" column. Handy for a bulk copy into your own sheet.
           </CardDescription>
         </CardHeader>
         <CardContent>
