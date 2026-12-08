@@ -3,6 +3,23 @@ Description: building a mobile application using third party api's to help categ
 
 We are at prototype phase - Ideas will change with time.
 
+## Current status (2026-12-08)
+
+**Built:** the JavaScript backend (Node + Express) in the `prototype` folder. Smoke test passes (see `test/README.md`).
+- `POST /api/lookup/text` searches GCD by title, issue and year (OCR path).
+- `GET /api/lookup/barcode/:code` reports `supported:false`, because the GCD API docs list no barcode search. Barcode scans go to the manual fallback for now.
+- `POST /api/save` writes one row and returns success only after the write completes. A failed write returns an error.
+- `GET /api/export/csv` downloads the notes file. `GET /api/export/xlsx` downloads the manual .xlsx dump.
+- GCD requests are throttled to 25 per minute.
+
+**Notes file (default save target):** each confirmed comic is appended to `data/scans.csv` (UTF-8 CSV with a header row). It opens in Excel, imports to Google Sheets and reads in R. Set `SAVE_TARGET=sheets` in `.env` to write through `src/sheets.js` (Google Sheets) instead.
+
+**Row columns (A to K):** Scanned At, Series, Issue, Cover Date, Publisher, Creators, Cover Price, Variant, Barcode, GCD ID, Scan Method. Scan Method is `barcode`, `ocr` or `manual`, and every save must include one.
+
+**Not built yet:** the frontend (camera, Barcode Detection API, Tesseract.js, match-picker screen, manual entry form); `src/sheets.js` is a placeholder until the Google Sheets file is written.
+
+**Not verified yet:** no live call to comics.org has been made, so the GCD field mapping in `src/gcd.js` is untested against a real response. The test ran on Linux, not on the Windows machine.
+
 ## Scan-to-Sheet flow (mobile-first web app)
 **Capture:** Open the app on the phone and point the camera at the comic.
 
@@ -12,9 +29,9 @@ We are at prototype phase - Ideas will change with time.
 
 **Layer 3: Lookup** ([GCD, the Grand Comics Database](https://www.comics.org/), [source code](https://github.com/GrandComicsDatabase/gcd-django), [API docs](https://github.com/GrandComicsDatabase/gcd-django/wiki/API), [Python wrapper Grayven](https://grayven.readthedocs.io/en/stable)). Search by barcode or by the OCR text. Return the series, issue, publisher, creators, cover price, and variant info. For OCR results, show the top matches with covers, and you tap the correct one. Content license: [CC BY-SA 4.0](https://www.comics.org/contact/).
 
-**Layer 4: Export.** Write the confirmed details as one row in Google Sheets ([free API](https://developers.google.com/sheets/api/limits)), with a manual .xlsx dump as the fallback.
+**Layer 4: Export.** Write the confirmed details as one row. Default: the notes file (`data/scans.csv`). Optional: Google Sheets ([free API](https://developers.google.com/sheets/api/limits)). A manual .xlsx dump is the fallback.
 
-**Success confirmation:** The app shows success only after the Sheets write returns OK. A failed write shows an error.
+**Success confirmation:** The app shows success only after the write returns OK (the notes file write by default, the Sheets write when `SAVE_TARGET=sheets`). A failed write shows an error.
 
 **Manual fallback:** If GCD finds nothing, you look the book up yourself ([Google Lens](https://lens.google.com/), for example) and type the details into the app, then export as normal.
 
@@ -40,7 +57,7 @@ flowchart TD
     H -- Yes --> I[Confirmed comic details<br/>series, issue, publisher, creators,<br/>cover price, variants]
     M --> I
 
-    I --> J[Layer 4: Google Sheets API<br/>write one row]
+    I --> J[Layer 4: write one row<br/>notes file by default, Google Sheets optional]
     J --> K{Write returned OK?}
     K -- Yes --> L([Show SUCCESS])
     K -- No --> N([Show ERROR<br/>nothing saved])
@@ -76,7 +93,8 @@ Plain-text version (for viewers that do not render the diagram above):
          \           /
      Confirmed comic details
                |
-   Layer 4: Google Sheets API, write one row
+   Layer 4: write one row (notes file by default,
+   Google Sheets optional)
                |
        Write returned OK?
          /           \
@@ -97,7 +115,7 @@ Plain-text version (for viewers that do not render the diagram above):
 | [Barcode Detection API](https://developer.mozilla.org/en-US/docs/Web/API/Barcode_Detection_API) (browser) | 1 | Reads UPC / EAN barcodes from the camera feed or a photo. Runs on the phone, no outside calls. | Free |
 | [Tesseract.js](https://github.com/naptha/tesseract.js) (OCR in the browser) | 2 | Reads the title, issue number, and cover date from covers with no barcode. | Free |
 | [GCD API](https://github.com/GrandComicsDatabase/gcd-django/wiki/API) (comics.org) | 3 | Looks up series, issue, publisher, creators, cover price, and variants. Python wrapper: [Grayven](https://grayven.readthedocs.io/en/stable). | Free |
-| [Google Sheets API](https://developers.google.com/sheets/api/limits) | 4 | Writes one row per confirmed comic to the shared sheet. | Free (see Limitations) |
+| [Google Sheets API](https://developers.google.com/sheets/api/limits) (optional) | 4 | Writes one row per confirmed comic to the shared sheet when `SAVE_TARGET=sheets`. Needs a Google Cloud project and a service account (no billing account required). | Free (see Limitations) |
 
 Reference only, not wired in: [picture-to-Excel](https://github.com/NripeshN/picture-to-Excel) (Tesseract OCR script that writes to Excel, MIT).
 
@@ -107,8 +125,9 @@ Data license: GCD content is CC BY-SA 4.0 (commercial use with attribution, deri
 
 - **Sheets API quota:** 300 reads and 300 writes per minute per project, 60 of each per minute per user per project. At 1 write per scan that is 3,600 scans an hour per user, 18,000 an hour per project. A service account counts as a single user. A batch request counts as one request. Working target: under 30 scans a minute.
 - **Sheets billing:** One Google page says exceeding quota may be billed later in 2026, others say it is not. Confirm on Google's current page.
-- **GCD rate limit:** The API has one, but its number is not known yet. It sets the real hourly ceiling.
-- **GCD barcode search:** Not confirmed that the API can search by barcode.
+- **GCD rate limit:** Per the API docs (which say they may change): registered accounts 25 requests per minute and 2,000 per day, anonymous 30 per hour. The backend throttles itself to 25 per minute and needs a GCD login in `.env` to get the registered limit. At the daily cap and about 1 request per scan, that is about 2,000 scans a day.
+- **GCD barcode search:** The API docs list no barcode search, so the backend returns `supported:false` and barcode scans fall to the manual fallback until another route is found.
+- **GCD API stability:** The docs warn that fields and data format are not yet stable, and anonymous access may be disabled.
 - **GCD data:** Bibliographic data and original cover price only. No market value, so real-time selling prices are not covered yet.
 - **Barcode Detection API:** Experimental, limited browser availability, HTTPS only. Supported devices and browsers need testing. It returns the number only, it does not identify the comic.
 - **Vintage books:** Many older comics have no barcode, so they depend on OCR.
