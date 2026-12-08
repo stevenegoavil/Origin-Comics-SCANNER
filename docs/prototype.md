@@ -9,6 +9,7 @@ We are at prototype phase - Ideas will change with time.
 - `POST /api/lookup/text` searches GCD by title, issue and year (OCR path).
 - `GET /api/lookup/barcode/:code` reports `supported:false`, because the GCD API docs list no barcode search. Barcode scans go to the manual fallback for now.
 - `POST /api/save` writes one row and returns success only after the write completes. A failed write returns an error.
+- `GET /api/scans` lists every confirmed scan, newest first (History page).
 - `GET /api/export/csv` downloads the notes file. `GET /api/export/xlsx` downloads the manual .xlsx dump.
 - GCD requests are throttled to 25 per minute.
 
@@ -16,9 +17,13 @@ We are at prototype phase - Ideas will change with time.
 
 **Row columns (A to K):** Scanned At, Series, Issue, Cover Date, Publisher, Creators, Cover Price, Variant, Barcode, GCD ID, Scan Method. Scan Method is `barcode`, `ocr` or `manual`, and every save must include one.
 
-**Not built yet:** the frontend (camera, Barcode Detection API, Tesseract.js, match-picker screen, manual entry form); `src/sheets.js` is a placeholder until the Google Sheets file is written.
+**Frontend (built):** React app in `frontend`. Scan page (barcode photo, live camera where supported, cover-text OCR with Tesseract.js, manual entry), review form with a GCD link, History, Export, Help, light/dark mode. Barcodes are read from a photo with `@zxing/library`, so they work on plain http and in Firefox.
 
-**Not verified yet:** no live call to comics.org has been made, so the GCD field mapping in `src/gcd.js` is untested against a real response. The test ran on Linux, not on the Windows machine.
+**Not built yet:** a match-picker screen (cover text uses the first GCD match, and the review form links to it for checking); `src/sheets.js` is a placeholder until the Google Sheets file is written.
+
+**Checked:** the GCD routes `series/name/<title>/issue/<n>/` and `issue/<id>/` exist and return JSON with `count`, `next`, `previous` and `results`. Search results carry no publisher or creators, so those fields come back empty after a cover-text scan.
+
+**Not verified yet:** the backend has not been run against live GCD with a registered login, and the field mapping in `src/gcd.js` has not been checked on a real backend response. The smoke test ran on Linux, not on the Windows machine.
 
 ## Scan-to-Sheet flow (mobile-first web app)
 **Capture:** Open the app on the phone and point the camera at the comic.
@@ -129,11 +134,12 @@ Data license: GCD content is CC BY-SA 4.0 (commercial use with attribution, deri
 - **GCD barcode search:** The API docs list no barcode search, so the backend returns `supported:false` and barcode scans fall to the manual fallback until another route is found.
 - **GCD API stability:** The docs warn that fields and data format are not yet stable, and anonymous access may be disabled.
 - **GCD data:** Bibliographic data and original cover price only. No market value, so real-time selling prices are not covered yet.
-- **Barcode Detection API:** Experimental, limited browser availability, HTTPS only. Supported devices and browsers need testing. It returns the number only, it does not identify the comic.
+- **Barcode Detection API:** Experimental, limited browser availability (no Firefox), HTTPS only. The app also reads barcodes from a photo, which avoids both limits. It returns the number only, it does not identify the comic.
 - **Vintage books:** Many older comics have no barcode, so they depend on OCR.
 - **OCR accuracy:** Not measured on comic covers. Stylized logos and small corner text are likely misses, so results are matched against GCD and confirmed by tap before saving.
 - **Duplicates:** The sheet is raw data and does not flag duplicates. The sheet is checked at the end of every session before shutdown, and a duplicate check on write costs one read per scan.
 - **Google Lens:** No official public API. Used by hand only, as the manual fallback.
+- **Common titles:** a title search can return thousands of matches (Batman #1 returned 2,997). The first is used, so check the GCD link before saving.
 - **Prototype:** Ideas will change with time.
 
 

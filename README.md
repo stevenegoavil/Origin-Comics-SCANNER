@@ -92,7 +92,9 @@ You'll see a confirmation such as `Saved to notes file (scans.csv)`. If the save
 ## See what you've scanned
 
 - **History** page: every comic you've scanned, newest first. Tap a title to open it on GCD. A red **not saved** tag means that scan failed to write.
-- **Export** page: download your list as a `.csv` (opens in Excel or imports into Google Sheets) or as an `.xlsx` Excel file.
+- **Export** page: explains what is saved and where, and lets you download your list as a `.csv` (opens in Excel or imports into Google Sheets) or as an `.xlsx` Excel file.
+- **Help** page: the same steps as this guide, inside the app.
+- **Dark mode / Light mode** button (top right): switches the colors. It remembers your choice.
 
 Your scans are also stored on the computer at `backend\data\scans.csv`.
 
@@ -120,7 +122,14 @@ Click each terminal window and press **Ctrl + C** to stop. Your saved scans stay
 
 ## Optional: a GCD login for more lookups
 
-Copy `backend\.env.example` to `backend\.env`, fill in `GCD_USER` and `GCD_PASS`, then restart the backend. This raises the limit from 30 lookups an hour to 25 a minute (2,000 a day).
+1. Make a free account on comics.org and click the confirmation link in the email.
+2. In `backend`, copy `.env.example` and name the copy `.env`.
+3. In `.env`, fill in `GCD_USER` (your email) and `GCD_PASS` (your password).
+4. Restart the backend (Ctrl + C, then `npm start`).
+
+This raises the limit from 30 lookups an hour to 25 a minute (2,000 a day).
+
+**Keep your password in `.env` only.** `.env` is ignored by git. `.env.example` is shared, so leave its `GCD_USER` and `GCD_PASS` empty.
 
 ---
 

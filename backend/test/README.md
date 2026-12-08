@@ -34,7 +34,8 @@ Environment: Node.js on a Linux container (not yet run on the Windows machine)
 - A real Google Sheets write. The test uses a stub, not your Sheets file.
 - The contents of the exported .xlsx (only that it was produced).
 - Opening `scans.csv` in Excel, Google Sheets or R. Only the file's bytes were checked.
-- Any frontend, camera, barcode or OCR behavior. The frontend does not exist yet.
+- `GET /api/scans`.
+- Any frontend, camera, barcode or OCR behavior. The frontend is tried by hand on a phone and has no automated tests.
 
 ## Re-running
 

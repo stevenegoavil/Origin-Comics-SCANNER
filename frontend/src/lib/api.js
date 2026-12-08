@@ -1,4 +1,4 @@
-// Client for the prototype backend (server.js). Same-origin /api, proxied in dev.
+// Client for the backend (../backend/server.js). Same-origin /api, proxied in dev.
 async function req(path, opts) {
   const res = await fetch(`/api${path}`, {
     headers: { 'Content-Type': 'application/json' },
