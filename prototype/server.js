@@ -1,0 +1,67 @@
+require('dotenv').config();
+const path = require('path');
+const express = require('express');
+const ExcelJS = require('exceljs');
+const gcd = require('./src/gcd');
+const sheets = require('./src/sheets');
+const store = require('./src/store');
+const { COLUMNS, toRow } = require('./src/columns');
+
+const app = express();
+app.use(express.json({ limit: '1mb' }));
+app.use(express.static(path.join(__dirname, 'public')));
+
+const wrap = (fn) => (req, res) =>
+  fn(req, res).catch((e) => {
+    if (e.retryAfter) res.set('Retry-After', String(e.retryAfter));
+    res.status(e.status || 500).json({ ok: false, error: e.message });
+  });
+
+app.get('/api/health', (_req, res) => res.json({ ok: true }));
+
+// Layer 3: lookups
+app.post('/api/lookup/text', wrap(async (req, res) => {
+  const matches = await gcd.searchByText(req.body || {});
+  res.json({ ok: true, matches });
+}));
+
+app.get('/api/lookup/barcode/:code', wrap(async (req, res) => {
+  const r = await gcd.searchByBarcode(req.params.code);
+  res.json({ ok: true, ...r, barcode: req.params.code });
+}));
+
+app.get('/api/issue/:id', wrap(async (req, res) => {
+  res.json({ ok: true, issue: await gcd.getIssue(req.params.id) });
+}));
+
+// Layer 4: save. SUCCESS only after the Sheets write resolves.
+app.post('/api/save', wrap(async (req, res) => {
+  const d = { ...(req.body || {}), scannedAt: new Date().toISOString() };
+  if (!d.series || !d.issue) {
+    return res.status(400).json({ ok: false, error: 'series and issue are required' });
+  }
+  try {
+    await sheets.appendRow(toRow(d));
+  } catch (e) {
+    store.add({ ...d, saved: false });
+    return res.status(502).json({ ok: false, error: `Sheets write failed: ${e.message}. Nothing saved to the sheet.` });
+  }
+  store.add({ ...d, saved: true });
+  res.json({ ok: true, message: 'Saved to Google Sheets' });
+}));
+
+// Fallback: manual .xlsx dump of everything confirmed this far
+app.get('/api/export/xlsx', wrap(async (_req, res) => {
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet('Comics');
+  ws.columns = [...COLUMNS.map(([k, h]) => ({ header: h, key: k, width: 18 })), { header: 'In Sheet', key: 'saved', width: 10 }];
+  store.all().forEach((r) => ws.addRow({ ...r, saved: r.saved ? 'yes' : 'no' }));
+  res.set('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  res.set('Content-Disposition', 'attachment; filename="comics-export.xlsx"');
+  await wb.xlsx.write(res);
+  res.end();
+}));
+
+const PORT = process.env.PORT || 3000;
+if (require.main === module) app.listen(PORT, () => console.log(`Ero Jiji Comics-SCAN on :${PORT}`));
+module.exports = app;

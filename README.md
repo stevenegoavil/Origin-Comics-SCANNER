@@ -116,3 +116,8 @@ Data license: GCD content is CC BY-SA 4.0 (commercial use with attribution, deri
 - **Duplicates:** The sheet is raw data and does not flag duplicates. The sheet is checked at the end of every session before shutdown, and a duplicate check on write costs one read per scan.
 - **Google Lens:** No official public API. Used by hand only, as the manual fallback.
 - **Prototype:** Ideas will change with time.
+
+
+``` 
+This is a product of NobleCockStudio 
+```
