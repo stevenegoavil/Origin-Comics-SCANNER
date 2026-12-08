@@ -9,7 +9,8 @@ const COLUMNS = [
   ['variant', 'Variant'],
   ['barcode', 'Barcode'],
   ['gcdId', 'GCD ID'],
-  ['source', 'Source'],
+  ['scanMethod', 'Scan Method'],
 ];
+const SCAN_METHODS = ['barcode', 'ocr', 'manual'];
 const toRow = (d) => COLUMNS.map(([k]) => (d[k] == null ? '' : String(d[k])));
-module.exports = { COLUMNS, toRow };
+module.exports = { COLUMNS, SCAN_METHODS, toRow };

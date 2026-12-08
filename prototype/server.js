@@ -5,7 +5,7 @@ const ExcelJS = require('exceljs');
 const gcd = require('./src/gcd');
 const sheets = require('./src/sheets');
 const store = require('./src/store');
-const { COLUMNS, toRow } = require('./src/columns');
+const { COLUMNS, SCAN_METHODS, toRow } = require('./src/columns');
 
 const app = express();
 app.use(express.json({ limit: '1mb' }));
@@ -39,6 +39,9 @@ app.post('/api/save', wrap(async (req, res) => {
   const d = { ...(req.body || {}), scannedAt: new Date().toISOString() };
   if (!d.series || !d.issue) {
     return res.status(400).json({ ok: false, error: 'series and issue are required' });
+  }
+  if (!SCAN_METHODS.includes(d.scanMethod)) {
+    return res.status(400).json({ ok: false, error: `scanMethod must be one of: ${SCAN_METHODS.join(', ')}` });
   }
   try {
     await sheets.appendRow(toRow(d));

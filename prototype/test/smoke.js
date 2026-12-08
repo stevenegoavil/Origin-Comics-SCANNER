@@ -11,15 +11,24 @@ const srv = http.createServer(app).listen(0, async () => {
   };
   try {
     // Sheets not connected -> ERROR, never success
-    let r = await call('POST', '/api/save', { series: 'X-Men', issue: '1' });
+    let r = await call('POST', '/api/save', { series: 'X-Men', issue: '1', scanMethod: 'barcode' });
     assert.strictEqual(r.status, 502); assert.strictEqual(r.body.ok, false);
     // Sheets OK -> SUCCESS
     sheets.appendRow = async () => {};
-    r = await call('POST', '/api/save', { series: 'X-Men', issue: '1' });
+    r = await call('POST', '/api/save', { series: 'X-Men', issue: '1', scanMethod: 'barcode' });
     assert.strictEqual(r.status, 200); assert.strictEqual(r.body.ok, true);
     // Validation
     r = await call('POST', '/api/save', { series: 'X-Men' });
     assert.strictEqual(r.status, 400);
+    // scanMethod must be barcode / ocr / manual
+    r = await call('POST', '/api/save', { series: 'X-Men', issue: '1', scanMethod: 'guess' });
+    assert.strictEqual(r.status, 400);
+    r = await call('POST', '/api/save', { series: 'X-Men', issue: '1' });
+    assert.strictEqual(r.status, 400);
+    for (const m of ['ocr', 'manual']) {
+      r = await call('POST', '/api/save', { series: 'X-Men', issue: '1', scanMethod: m });
+      assert.strictEqual(r.status, 200);
+    }
     // Barcode: unsupported reported honestly
     r = await call('GET', '/api/lookup/barcode/75960608239300111');
     assert.strictEqual(r.body.supported, false);
