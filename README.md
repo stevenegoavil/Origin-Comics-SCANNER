@@ -1,4 +1,4 @@
-# ERO JIJI Comics-ScAN - Prototype
+# ERO JIJI エロ爺じじい Comics-ScAN - Prototype
 Description: building a mobile application using third party api's to help categorize comic collects for the purpose building a database for POS system. 
 
 We are at prototype phase - Ideas will change with time.
