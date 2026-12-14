@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { currentTheme, applyTheme } from '@/lib/theme';
 import HelpPage from '@/pages/HelpPage';
 import ExportPage from '@/pages/ExportPage';
+import DevPage from '@/pages/DevPage';
 
 const link = ({ isActive }) => `text-xs uppercase tracking-wide ${isActive ? 'text-foreground' : 'text-muted-foreground'}`;
 
@@ -60,6 +61,7 @@ export default function App() {
           <NavLink to="/history" className={link}>History</NavLink>
           <NavLink to="/export" className={link}>Export</NavLink>
           <NavLink to="/help" className={link}>Help</NavLink>
+          <NavLink to="/dev" className={link}>Dev</NavLink>
         </nav>
       </header>
       <Routes>
@@ -67,6 +69,7 @@ export default function App() {
         <Route path="/history" element={<HistoryPage />} />
         <Route path="/export" element={<ExportPage />} />
         <Route path="/help" element={<HelpPage />} />
+        <Route path="/dev" element={<DevPage />} />
       </Routes>
       <footer className="mt-12 pt-6 border-t text-xs text-muted-foreground">
         Every row records how it was scanned: barcode, OCR or manual.

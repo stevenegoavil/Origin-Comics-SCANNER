@@ -14,7 +14,7 @@ app.use(express.static(path.join(__dirname, 'public')));
 const wrap = (fn) => (req, res) =>
   fn(req, res).catch((e) => {
     if (e.retryAfter) res.set('Retry-After', String(e.retryAfter));
-    res.status(e.status || 500).json({ ok: false, error: e.message });
+    res.status(e.status || 500).json({ ok: false, error: e.message, debug: e.trace ? { gcd: e.trace } : undefined });
   });
 
 app.get('/api/health', (_req, res) => res.json({ ok: true }));
@@ -24,8 +24,8 @@ app.get('/api/scans', (_req, res) => res.json({ ok: true, scans: store.all().rev
 
 // Layer 3: lookups
 app.post('/api/lookup/text', wrap(async (req, res) => {
-  const matches = await gcd.searchByText(req.body || {});
-  res.json({ ok: true, matches });
+  const { matches, page, total, hasMore, debug } = await gcd.searchByText(req.body || {});
+  res.json({ ok: true, matches, page, total, hasMore, debug });
 }));
 
 app.get('/api/lookup/barcode/:code', wrap(async (req, res) => {
@@ -34,8 +34,18 @@ app.get('/api/lookup/barcode/:code', wrap(async (req, res) => {
 }));
 
 app.get('/api/issue/:id', wrap(async (req, res) => {
-  res.json({ ok: true, issue: await gcd.getIssue(req.params.id) });
+  const { issue, debug } = await gcd.getIssue(req.params.id);
+  res.json({ ok: true, issue, debug });
 }));
+
+// Issue plus the publisher's name (resolved through the series record). Used when you pick a match.
+app.get('/api/issue/:id/full', wrap(async (req, res) => {
+  const { issue, debug } = await gcd.getIssueFull(req.params.id);
+  res.json({ ok: true, issue, debug });
+}));
+
+// Dev: the last GCD requests with the raw responses, newest first (no credentials in them)
+app.get('/api/dev/lookups', (_req, res) => res.json({ ok: true, lookups: gcd.getTraces() }));
 
 // Layer 4: save. SUCCESS only after the Sheets write resolves.
 app.post('/api/save', wrap(async (req, res) => {
