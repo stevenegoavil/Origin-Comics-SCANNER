@@ -2,10 +2,11 @@ import { useRef } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { METHOD_LABEL } from '@/lib/fields';
 
 export function MethodBadge({ method }) {
-  const variant = method === 'barcode' ? 'default' : method === 'ocr' ? 'secondary' : 'outline';
-  return <Badge variant={variant}>{method}</Badge>;
+  const variant = method === 'manual' ? 'outline' : method?.startsWith('barcode') ? 'default' : 'secondary';
+  return <Badge variant={variant}>{METHOD_LABEL[method] ?? method}</Badge>;
 }
 
 export function Row({ label, value }) {

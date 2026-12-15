@@ -2,7 +2,8 @@ import { useState, useEffect, useCallback } from 'react';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { getTrace } from '@/lib/trace';
-import { devLookups } from '@/lib/api';
+import { devLookups, devRequests } from '@/lib/api';
+import { getRequests, getTimeline } from '@/lib/timing';
 
 // Where each Review field is read from in a raw GCD record (mirrors normalize() in backend/src/gcd.js).
 const FIELDS = [
@@ -84,12 +85,18 @@ export default function DevPage() {
   const [trace, setTraceState] = useState(getTrace);
   const [lookups, setLookups] = useState(null);
   const [lookupError, setLookupError] = useState(null);
+  const [backend, setBackend] = useState(null);
 
   const loadLookups = useCallback(() => {
     devLookups().then((l) => { setLookups(l); setLookupError(null); }).catch((e) => setLookupError(e.message));
   }, []);
-  const refresh = () => { setTraceState(getTrace()); loadLookups(); };
+  const loadBackend = useCallback(() => { devRequests().then(setBackend).catch(() => setBackend([])); }, []);
+  const refresh = () => { setTraceState(getTrace()); loadLookups(); loadBackend(); };
   useEffect(loadLookups, [loadLookups]);
+  useEffect(loadBackend, [loadBackend]);
+  const timeline = getTimeline();
+  const browserReqs = getRequests();
+  const cam = trace?.camera;
 
   const matches = trace?.matches ?? [];
   const raws = trace?.raws ?? trace?.response?.raw ?? [];
@@ -101,27 +108,84 @@ export default function DevPage() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Dev: how the last scan was found</CardTitle>
+        <CardTitle>Dev: how the last scan moved through the app</CardTitle>
         <CardDescription>
-          The trail for the most recent scan on this device: what was read, what was asked of GCD, what came back, and how it landed in the Review form.
+          Timing for each step, every request between the browser and the backend, and what was asked of GCD and what came back. Press Refresh to update.
         </CardDescription>
       </CardHeader>
       <CardContent>
         <Button type="button" variant="secondary" size="sm" onClick={refresh}>Refresh</Button>
 
+        <Section title="Workflow timeline: last scan (time since the scan started)">
+          {timeline ? (
+            <table className="w-full text-xs font-mono border-collapse">
+              <tbody>
+                {timeline.steps.map((st, i) => (
+                  <tr key={i}>
+                    <td className="border p-2 w-24 text-right">{(st.at / 1000).toFixed(2)} s</td>
+                    <td className="border p-2 w-24 text-muted-foreground">{i ? `+${st.at - timeline.steps[i - 1].at} ms` : ''}</td>
+                    <td className="border p-2">{st.label}{st.detail ? ` · ${st.detail}` : ''}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : <p className="text-sm text-muted-foreground">No scan yet on this device.</p>}
+        </Section>
+
+        <Section title="This device: secure page and camera">
+          <Pre>{pretty({
+            page: location.href,
+            secureContext: window.isSecureContext,
+            cameraApi: Boolean(navigator.mediaDevices?.getUserMedia),
+            ...(cam ?? { camera: 'live camera not started yet' }),
+          })}</Pre>
+          <p className="text-xs text-muted-foreground mt-2">Live camera needs a secure page (https). If secureContext is false, or the camera error names NotAllowedError or NotFoundError, that is why it will not start.</p>
+        </Section>
+
+        <Section title="Network, browser to backend (this device, newest first)">
+          {browserReqs.length ? (
+            <table className="w-full text-xs font-mono border-collapse">
+              <thead><tr className="text-left text-muted-foreground"><th className="border p-2">time</th><th className="border p-2">request</th><th className="border p-2">status</th><th className="border p-2">ms</th><th className="border p-2">sent</th><th className="border p-2">received</th></tr></thead>
+              <tbody>
+                {browserReqs.slice(0, 40).map((r, i) => (
+                  <tr key={i} className={r.error || r.status >= 400 || r.status === 0 ? 'text-destructive' : ''}>
+                    <td className="border p-2">{r.at.slice(11, 19)}</td>
+                    <td className="border p-2 break-all">{r.method} {r.path}</td>
+                    <td className="border p-2">{r.status || 'failed'}</td>
+                    <td className="border p-2">{r.ms}</td>
+                    <td className="border p-2">{r.bytesOut} B</td>
+                    <td className="border p-2">{r.bytesIn} B</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : <p className="text-sm text-muted-foreground">No requests yet.</p>}
+          <p className="text-xs text-muted-foreground mt-2">Browser time includes the network hop from the phone to the computer. Compare with the backend time below to see how much of it is the network.</p>
+        </Section>
+
+        <Section title="Network, backend side (all devices, newest first)">
+          {backend?.length ? (
+            <table className="w-full text-xs font-mono border-collapse">
+              <thead><tr className="text-left text-muted-foreground"><th className="border p-2">time</th><th className="border p-2">request</th><th className="border p-2">status</th><th className="border p-2">ms</th></tr></thead>
+              <tbody>
+                {backend.slice(0, 40).map((r, i) => (
+                  <tr key={i} className={r.status >= 400 ? 'text-destructive' : ''}>
+                    <td className="border p-2">{r.at.slice(11, 19)}</td>
+                    <td className="border p-2 break-all">{r.method} {r.path}</td>
+                    <td className="border p-2">{r.status}</td>
+                    <td className="border p-2">{r.ms.toFixed(1)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : <p className="text-sm text-muted-foreground">No requests since the backend started.</p>}
+        </Section>
+
         {!trace ? (
           <p className="mt-4 text-sm text-muted-foreground">No scan yet. Scan or search on the Scan tab, then come back here.</p>
         ) : (
           <div className="mt-4">
-            <Section title="1. Text read from the cover (Tesseract)">
-              {trace.ocrText != null ? <Pre>{trace.ocrText || '(nothing read)'}</Pre> : <p className="text-sm text-muted-foreground">Not an OCR scan.</p>}
-            </Section>
-
-            <Section title="2. What the app guessed from that text">
-              {trace.guess ? <Pre>{pretty(trace.guess)}</Pre> : <p className="text-sm text-muted-foreground">No guess recorded.</p>}
-            </Section>
-
-            <Section title="3. Search sent to GCD (latest page)">
+            <Section title="1. Search sent to GCD (latest page)">
               {trace.request ? <Pre>{pretty(trace.request)}</Pre> : <p className="text-sm text-muted-foreground">No lookup was made.</p>}
               {gcd?.url && (
                 <Pre>{`${gcd.method} ${gcd.url}\nstatus: ${gcd.status}   time: ${gcd.ms} ms   logged in: ${gcd.authenticated ? 'yes' : 'no (anonymous)'}${trace.response?.count != null ? `\ntotal matches in GCD: ${trace.response.count}   more pages: ${trace.response.hasMore ? 'yes' : 'no'}` : ''}\nrecords kept so far: ${matches.length}`}</Pre>
@@ -130,18 +194,18 @@ export default function DevPage() {
             </Section>
 
             {trace.response?.debug?.local && (
-              <Section title="3b. Local barcode lookup (GCD database file on this computer, no web request)">
+              <Section title="1b. Local barcode lookup (GCD database file on this computer, no web request)">
                 <Pre>{pretty(trace.response.debug.local)}</Pre>
               </Section>
             )}
 
-            <Section title={`4. Raw GCD record vs Review fields (${detail ? 'full issue record fetched when you picked' : trace.picked ? 'picked match' : 'match #1 from the list, nothing picked yet'})`}>
+            <Section title={`2. Raw GCD record vs Review fields (${detail ? 'full issue record fetched when you picked' : trace.picked ? 'picked match' : 'match #1 from the list, nothing picked yet'})`}>
               {matches.length ? (
                 <>
                   <p className="text-xs text-muted-foreground mb-2">
                     Record type: <b>{(detail?.issue ?? matches[idx])?.kind}</b>. Raw keys: {(detail?.debug?.raw ?? raws[idx]) ? Object.keys(detail?.debug?.raw ?? raws[idx]).join(', ') : '(none)'}
                   </p>
-                  <FieldTable raw={detail?.debug?.raw ?? raws[idx]} normalized={detail?.issue ?? matches[idx]} form={trace.form ?? trace.guess} />
+                  <FieldTable raw={detail?.debug?.raw ?? raws[idx]} normalized={detail?.issue ?? matches[idx]} form={trace.form} />
                   <p className="text-xs text-muted-foreground mt-2">The search list leaves out cover, barcode and key date, so a list record shows those as missing. They appear once an issue is fetched.</p>
                 </>
               ) : (
@@ -150,13 +214,13 @@ export default function DevPage() {
             </Section>
 
             {detail && (
-              <Section title="5. Requests made when you picked (issue, then series and publisher for the publisher name)">
+              <Section title="3. Requests made when you picked (issue, then series and publisher for the publisher name)">
                 <Pre>{pretty(detail.debug?.chain)}</Pre>
                 {detail.debug?.warnings?.length > 0 && <p className="mt-2 text-sm text-destructive break-words">{detail.debug.warnings.join(' ')}</p>}
               </Section>
             )}
 
-            <Section title="6. All raw matches from GCD (every page loaded)">
+            <Section title="4. All raw matches from GCD (every page loaded)">
               {raws.length ? raws.map((r, i) => (
                 <details key={i} className="mb-2">
                   <summary className="text-xs font-mono cursor-pointer">
@@ -169,7 +233,7 @@ export default function DevPage() {
           </div>
         )}
 
-        <Section title="Backend log: recent GCD requests (all devices, newest first)">
+        <Section title="Backend to GCD: recent GCD requests (all devices, newest first)">
           {lookupError && <p className="text-sm text-destructive break-words">Could not load: {lookupError}</p>}
           {lookups && !lookups.length && <p className="text-sm text-muted-foreground">No GCD requests since the backend started.</p>}
           {lookups?.map((l, i) => (

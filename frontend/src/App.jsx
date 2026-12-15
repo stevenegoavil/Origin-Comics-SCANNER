@@ -72,7 +72,7 @@ export default function App() {
         <Route path="/dev" element={<DevPage />} />
       </Routes>
       <footer className="mt-12 pt-6 border-t text-xs text-muted-foreground">
-        Every row records how it was scanned: barcode, OCR or manual.
+        Every row records how it was entered: barcode photo, barcode scan, barcode typed or manually inputted.
       </footer>
     </div>
   );

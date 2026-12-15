@@ -1,16 +1,54 @@
+import { useState, useEffect } from 'react';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { exportUrl } from '@/lib/api';
+import { exportUrl, getConfig, clearHistory } from '@/lib/api';
+import { logRequest } from '@/lib/timing';
+
+// Downloads through fetch so the page knows the file really arrived before it offers to clear history.
+async function download(kind) {
+  const t0 = performance.now();
+  const res = await fetch(exportUrl(kind));
+  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `${res.status} ${res.statusText}`);
+  const blob = await res.blob();
+  logRequest({ method: 'GET', path: `/export/${kind}`, status: res.status, ms: Math.round(performance.now() - t0), bytesOut: 0, bytesIn: blob.size });
+  const name = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') || '')?.[1] || `comics.${kind}`;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  return name;
+}
 
 export default function ExportPage() {
+  const [backupDir, setBackupDir] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const [got, setGot] = useState(null);     // name of the file just downloaded
+  const [confirming, setConfirming] = useState(false);
+  const [cleared, setCleared] = useState(null);
+
+  useEffect(() => { getConfig().then((c) => setBackupDir(c.backupDir)).catch(() => {}); }, []);
+
+  const go = async (kind) => {
+    setBusy(true); setError(null); setCleared(null); setConfirming(false);
+    try { setGot(await download(kind)); } catch (e) { setError(e.message); } finally { setBusy(false); }
+  };
+
+  const clear = async () => {
+    setBusy(true); setError(null);
+    try { setCleared(await clearHistory()); setGot(null); setConfirming(false); } catch (e) { setError(e.message); } finally { setBusy(false); }
+  };
+
   return (
     <div className="space-y-6">
       <Card>
         <CardHeader>
           <CardTitle>What's happening</CardTitle>
           <CardDescription>
-            Every time you press Save on a scan, the backend adds one row to a file called scans.csv on the computer running the app.
-            Nothing is uploaded anywhere. This page lets you download copies of that data.
+            Every Save adds the comic to this computer and updates a backup copy in <b>{backupDir || 'the backup folder'}</b>.
+            The columns start with Title, Signed by, Payed for, Price, Stock and Notes, in the same order as the inventory sheet.
+            Nothing is uploaded anywhere.
           </CardDescription>
         </CardHeader>
       </Card>
@@ -18,28 +56,55 @@ export default function ExportPage() {
       <Card>
         <CardHeader>
           <CardTitle>Notes file (.csv)</CardTitle>
-          <CardDescription>
-            Your full running list, every scan ever saved. Opens in Excel, imports into Google Sheets, and reads in R.
-            Use this one for your records.
-          </CardDescription>
+          <CardDescription>Everything saved so far. Opens in Excel, imports into Google Sheets.</CardDescription>
         </CardHeader>
         <CardContent>
-          <Button variant="secondary" size="lg" className="w-full h-14 text-base" render={<a href={exportUrl('csv')} download />}>Download notes file (.csv)</Button>
+          <Button variant="secondary" size="lg" className="w-full h-14 text-base" onClick={() => go('csv')} disabled={busy}>Download notes file (.csv)</Button>
         </CardContent>
       </Card>
 
       <Card>
         <CardHeader>
           <CardTitle>Excel file (.xlsx)</CardTitle>
-          <CardDescription>
-            A ready-made Excel sheet of every scan you've confirmed, including any that failed to save,
-            marked in an "In Sheet" column. Handy for a bulk copy into your own sheet.
-          </CardDescription>
+          <CardDescription>The same rows as an Excel workbook, with the header row frozen and prices as numbers.</CardDescription>
         </CardHeader>
         <CardContent>
-          <Button variant="secondary" size="lg" className="w-full h-14 text-base" render={<a href={exportUrl('xlsx')} download />}>Download Excel file (.xlsx)</Button>
+          <Button variant="secondary" size="lg" className="w-full h-14 text-base" onClick={() => go('xlsx')} disabled={busy}>Download Excel file (.xlsx)</Button>
         </CardContent>
       </Card>
+
+      {error && <p className="text-sm text-destructive break-words">{error}</p>}
+
+      {got && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Downloaded {got}</CardTitle>
+            <CardDescription>
+              Once it is in your main file you can clear the history here. A full copy is saved to {backupDir || 'the backup folder'} first,
+              the copy is checked, and only then is anything deleted.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-wrap gap-3">
+            {!confirming
+              ? <Button variant="outline" size="lg" onClick={() => setConfirming(true)} disabled={busy}>Clear history…</Button>
+              : (
+                <>
+                  <Button variant="destructive" size="lg" onClick={clear} disabled={busy}>Yes, back up and clear history</Button>
+                  <Button variant="outline" size="lg" onClick={() => setConfirming(false)} disabled={busy}>Keep it</Button>
+                </>
+              )}
+          </CardContent>
+        </Card>
+      )}
+
+      {cleared && (
+        <Card>
+          <CardHeader>
+            <CardTitle>History cleared</CardTitle>
+            <CardDescription>{cleared.cleared} scans and {cleared.photos} photos were copied to {cleared.backup} and removed from the app.</CardDescription>
+          </CardHeader>
+        </Card>
+      )}
     </div>
   );
 }

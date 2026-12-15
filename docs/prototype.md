@@ -3,7 +3,19 @@ Description: building a mobile application using third party api's to help categ
 
 We are at prototype phase - Ideas will change with time.
 
-## Current status (2026-12-08)
+## Update (2026-12-15)
+
+Decisions from the review with the customer's old inventory sheet (`Comics Inventory 03-16-2021`):
+- **Cover Text tab removed.** Old comics with no barcode are looked up by hand (Google Lens) and entered under Manual.
+- **Row columns now start with the inventory sheet's:** Title, Signed by, Payed for ($), Price ($), Stock, Notes; then Grade, Graded by, Date Added (automatic), Signed, Graded, Wall Book, and the scan data (series, issue, cover date, publisher, creators, cover price, variant, barcode, add-on, GCD ID, scan method).
+- **Signed, Graded and Wall Book are checkboxes** (with Signed by, Graded by and Grade fields). "Paid for" is optional free text.
+- **Scan Method values:** barcode photo, barcode scan (live camera), barcode typed, manually inputted.
+- **History** is a compact list with a small photo of the barcode and the GCD cover. Single delete and delete-all ask twice when the comics have not been exported.
+- **Backups** go to `D:\ORIGIN_backfiles` (live copy after every save, a dated copy before clearing, a copy of single deletions).
+- **Dev tab** shows step timing, browser-to-backend requests, backend request timing and camera diagnostics.
+- **Later:** Funko database and barcode lookup (source not chosen); booths and the "is this a wall book?" prompt (needs a pricing API) belong to the POS stage.
+
+## Status as of 2026-12-08
 
 **Built:** the JavaScript backend (Node + Express) in the `backend` folder. Smoke test passes (see `backend/test/README.md`). The React frontend is in the `frontend` folder (see `frontend/README.md`).
 - `POST /api/lookup/text` searches GCD by title, issue and year (OCR path).

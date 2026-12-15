@@ -6,10 +6,23 @@ const gcd = require('./src/gcd');
 const barcodeDb = require('./src/barcode');
 const sheets = require('./src/sheets');
 const store = require('./src/store');
-const { COLUMNS, SCAN_METHODS, toRow } = require('./src/columns');
+const { COLUMNS, SCAN_METHODS, toRow, normalize } = require('./src/columns');
 
 const app = express();
-app.use(express.json({ limit: '1mb' }));
+app.use(express.json({ limit: '3mb' }));
+
+// Dev: every /api request with its timing, newest last (kept in memory only)
+const reqLog = [];
+app.use('/api', (req, res, next) => {
+  if (req.path.startsWith('/dev/')) return next();
+  const t0 = process.hrtime.bigint();
+  res.on('finish', () => {
+    reqLog.push({ at: new Date().toISOString(), method: req.method, path: req.originalUrl.split('?')[0], status: res.statusCode, ms: Number(process.hrtime.bigint() - t0) / 1e6 });
+    if (reqLog.length > 300) reqLog.shift();
+  });
+  next();
+});
+app.get('/api/dev/requests', (_req, res) => res.json({ ok: true, requests: reqLog.slice().reverse() }));
 app.use(express.static(path.join(__dirname, 'public')));
 
 const wrap = (fn) => (req, res) =>
@@ -21,7 +34,17 @@ const wrap = (fn) => (req, res) =>
 app.get('/api/health', (_req, res) => res.json({ ok: true }));
 
 // Everything confirmed so far, newest first (for the frontend History tab)
-app.get('/api/scans', (_req, res) => res.json({ ok: true, scans: store.all().reverse() }));
+app.get('/api/scans', (_req, res) => res.json({ ok: true, scans: store.all().reverse().map(normalize) }));
+
+app.get('/api/photos/:file', (req, res) => {
+  if (!/^[\w-]+\.jpg$/.test(req.params.file)) return res.status(400).end();
+  const f = path.join(store.photosDir(), req.params.file);
+  if (!require('fs').existsSync(f)) return res.status(404).end();
+  res.set('Cache-Control', 'private, max-age=31536000, immutable');
+  res.sendFile(f);
+});
+
+app.get('/api/config', (_req, res) => res.json({ ok: true, backupDir: store.backupDir() }));
 
 // Layer 3: lookups
 app.post('/api/lookup/text', wrap(async (req, res) => {
@@ -52,52 +75,99 @@ app.get('/api/issue/:id/full', wrap(async (req, res) => {
 // Dev: the last GCD requests with the raw responses, newest first (no credentials in them)
 app.get('/api/dev/lookups', (_req, res) => res.json({ ok: true, lookups: gcd.getTraces() }));
 
-// Layer 4: save. SUCCESS only after the Sheets write resolves.
+// Layer 4: save. SUCCESS only after the write resolves.
 app.post('/api/save', wrap(async (req, res) => {
-  const d = { ...(req.body || {}), scannedAt: new Date().toISOString() };
+  const { photo, ...body } = req.body || {};
+  const d = { ...body, scannedAt: new Date().toISOString() };
   if (!d.series || !d.issue) {
     return res.status(400).json({ ok: false, error: 'series and issue are required' });
   }
   if (!SCAN_METHODS.includes(d.scanMethod)) {
     return res.status(400).json({ ok: false, error: `scanMethod must be one of: ${SCAN_METHODS.join(', ')}` });
   }
+  const id = require('crypto').randomUUID();
+  const entry = normalize({ ...d, id });
+  try {
+    entry.photo = store.savePhoto(id, photo);
+  } catch (e) {
+    entry.photo = '';
+  }
   const target = process.env.SAVE_TARGET || 'csv';
   if (target === 'csv') {
+    store.add({ ...entry, saved: true });
     try {
-      store.appendCsv(toRow(d));
+      store.rebuildCsv();
     } catch (e) {
-      store.add({ ...d, saved: false });
+      store.markFailed(id);
       return res.status(500).json({ ok: false, error: `Notes file write failed: ${e.message}. Nothing saved.` });
     }
-    store.add({ ...d, saved: true });
-    return res.json({ ok: true, message: 'Saved to notes file (scans.csv)' });
+  } else {
+    try {
+      await sheets.appendRow(toRow(entry));
+    } catch (e) {
+      store.add({ ...entry, saved: false });
+      return res.status(502).json({ ok: false, error: `Sheets write failed: ${e.message}. Nothing saved to the sheet.` });
+    }
+    store.add({ ...entry, saved: true });
   }
-  try {
-    await sheets.appendRow(toRow(d));
-  } catch (e) {
-    store.add({ ...d, saved: false });
-    return res.status(502).json({ ok: false, error: `Sheets write failed: ${e.message}. Nothing saved to the sheet.` });
-  }
-  store.add({ ...d, saved: true });
-  res.json({ ok: true, message: 'Saved to Google Sheets' });
+  const backup = store.backupLive();
+  const where = target === 'csv' ? 'notes file (scans.csv)' : 'Google Sheets';
+  res.json({
+    ok: true,
+    id,
+    backup,
+    message: `Saved to ${where}.${backup.ok ? ' Backup copy updated.' : ` Backup FAILED: ${backup.error}`}`,
+  });
 }));
 
+function savedRows() { return store.all().filter((r) => r.saved); }
+
 app.get('/api/export/csv', (_req, res) => {
-  const f = store.csvPath();
-  if (!require('fs').existsSync(f)) return res.status(404).json({ ok: false, error: 'No notes file yet' });
-  res.download(f, 'scans.csv');
+  const rows = savedRows();
+  if (!rows.length) return res.status(404).json({ ok: false, error: 'Nothing saved yet' });
+  res.set('Content-Type', 'text/csv; charset=utf-8');
+  res.set('Content-Disposition', `attachment; filename="comics-${new Date().toISOString().slice(0, 10)}.csv"`);
+  res.send(store.csvText(rows));
+  store.markExported();
 });
 
-// Fallback: manual .xlsx dump of everything confirmed this far
+// Manual .xlsx dump of everything saved so far, same columns as the notes file
 app.get('/api/export/xlsx', wrap(async (_req, res) => {
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet('Comics');
-  ws.columns = [...COLUMNS.map(([k, h]) => ({ header: h, key: k, width: 18 })), { header: 'In Sheet', key: 'saved', width: 10 }];
-  store.all().forEach((r) => ws.addRow({ ...r, saved: r.saved ? 'yes' : 'no' }));
+  ws.columns = COLUMNS.map(([k, h]) => ({ header: h, key: k, width: k === 'title' ? 36 : k === 'creators' || k === 'notes' ? 30 : 16 }));
+  ws.getRow(1).font = { bold: true };
+  ws.views = [{ state: 'frozen', ySplit: 1 }];
+  const num = (v) => (v !== '' && v != null && Number.isFinite(Number(v)) ? Number(v) : v);
+  savedRows().forEach((r) => {
+    const n = normalize(r);
+    ws.addRow({ ...n, price: num(n.price), stock: num(n.stock), grade: num(n.grade) });
+  });
   res.set('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-  res.set('Content-Disposition', 'attachment; filename="comics-export.xlsx"');
+  res.set('Content-Disposition', `attachment; filename="comics-${new Date().toISOString().slice(0, 10)}.xlsx"`);
   await wb.xlsx.write(res);
   res.end();
+  store.markExported();
+}));
+
+// Deletes one comic from the history (a copy goes to BACKUP_DIR/deleted first).
+app.delete('/api/scans/:id', wrap(async (req, res) => {
+  let row;
+  try { row = store.remove(req.params.id); } catch (e) { return res.status(500).json({ ok: false, error: `${e.message}. Nothing deleted.` }); }
+  if (!row) return res.status(404).json({ ok: false, error: 'No such scan' });
+  store.backupLive();
+  res.json({ ok: true });
+}));
+
+// Empties the history (log, notes file, photos) after copying it to BACKUP_DIR and checking the copy.
+app.post('/api/history/clear', wrap(async (req, res) => {
+  if (!req.body || req.body.confirm !== true) return res.status(400).json({ ok: false, error: 'confirm:true is required' });
+  try {
+    const r = store.clearHistory();
+    res.json({ ok: true, ...r });
+  } catch (e) {
+    res.status(500).json({ ok: false, error: e.message });
+  }
 }));
 
 const PORT = process.env.PORT || 3000;

@@ -8,6 +8,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'ero-'));
+process.env.BACKUP_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'ero-bak-'));
 
 const srv = http.createServer(app).listen(0, async () => {
   const port = srv.address().port;
@@ -39,19 +40,51 @@ const srv = http.createServer(app).listen(0, async () => {
     // Notes file (csv) target
     process.env.SAVE_TARGET = 'csv';
     const csvFile = path.join(process.env.DATA_DIR, 'scans.csv');
-    r = await call('POST', '/api/save', { series: 'Spider-Man, Amazing', issue: '300', publisher: 'Marvel "Comics"', scanMethod: 'manual' });
-    assert.strictEqual(r.status, 200); assert.strictEqual(r.body.ok, true);
+    const jpeg = 'data:image/jpeg;base64,' + Buffer.from('fakejpeg').toString('base64');
+    r = await call('POST', '/api/save', { series: 'Spider-Man, Amazing', issue: '300', publisher: 'Marvel "Comics"', scanMethod: 'manual',
+      barcode: '75960608196700111', signed: true, signedBy: 'Todd McFarlane', graded: true, gradedBy: 'CGC', grade: '9.8', wallBook: true, paidFor: 'Kyles friend', price: '40', photo: jpeg });
+    assert.strictEqual(r.status, 200); assert.strictEqual(r.body.ok, true); assert.strictEqual(r.body.backup.ok, true);
     let lines = fs.readFileSync(csvFile, 'utf8').replace(/\r\n$/, '').split('\r\n');
-    assert.strictEqual(lines.length, 2);
-    assert(lines[0].startsWith('\uFEFFScanned At,Series,Issue'));
-    assert(lines[1].includes('"Spider-Man, Amazing"'));
-    assert(lines[1].includes('"Marvel ""Comics"""'));
-    assert(lines[1].endsWith(',manual'));
-    r = await call('POST', '/api/save', { series: 'X-Men', issue: '2', scanMethod: 'ocr' });
+    const before = lines.length; // header + earlier saves that were logged
+    assert(lines[0].startsWith('﻿Title,Signed by,Payed for ($),Price ($),Stock,Notes,Grade,Graded by,Date Added'));
+    const last = lines[lines.length - 1];
+    assert(last.startsWith('"Spider-Man, Amazing #300",Todd McFarlane,Kyles friend,40,1,,9.8,CGC,'));
+    assert(last.includes('"Marvel ""Comics"""'));
+    assert(last.includes(',759606081967,00111,')); // 17-digit scan split into barcode + add-on
+    assert(last.endsWith(',manual'));
+    r = await call('POST', '/api/save', { series: 'X-Men', issue: '2', scanMethod: 'barcode-live', barcode: '759606081967', addOn: '00211' });
     lines = fs.readFileSync(csvFile, 'utf8').replace(/\r\n$/, '').split('\r\n');
-    assert.strictEqual(lines.length, 3);
+    assert.strictEqual(lines.length, before + 1);
+    r = await call('GET', '/api/scans');
+    assert.strictEqual(r.body.scans[0].addOn, '00211'); assert.strictEqual(r.body.scans[1].signed, 'Yes');
+    assert(r.body.scans[1].photo.endsWith('.jpg'));
+    r = await call('GET', '/api/photos/' + r.body.scans[1].photo);
+    assert.strictEqual(r.status, 200);
+    r = await call('GET', '/api/photos/..%2Fscans.jsonl');
+    assert.notStrictEqual(r.status, 200);
+    assert(fs.existsSync(path.join(process.env.BACKUP_DIR, 'live', 'scans.csv')));
+    assert(fs.readdirSync(path.join(process.env.BACKUP_DIR, 'live', 'photos')).length === 1);
     r = await call('GET', '/api/export/csv');
     assert.strictEqual(r.status, 200);
+    // exporting stamps rows as exported
+    r = await call('GET', '/api/scans');
+    assert(r.body.scans.filter((x) => x.saved).every((x) => x.exportedAt));
+    // delete one: 404 for unknown, row + photo gone, copy kept in backup
+    r = await call('DELETE', '/api/scans/nope');
+    assert.strictEqual(r.status, 404);
+    {
+      const list = (await call('GET', '/api/scans')).body.scans;
+      const withPhoto = list.find((x) => x.photo);
+      r = await call('DELETE', '/api/scans/' + withPhoto.id);
+      assert.strictEqual(r.status, 200);
+      assert((await call('GET', '/api/scans')).body.scans.every((x) => x.id !== withPhoto.id));
+      assert(!fs.existsSync(path.join(process.env.DATA_DIR, 'photos', withPhoto.photo)));
+      assert(fs.existsSync(path.join(process.env.BACKUP_DIR, 'deleted', 'photos', withPhoto.photo)));
+      assert(!fs.readFileSync(csvFile, 'utf8').includes('Spider-Man, Amazing #300'));
+      await call('POST', '/api/save', { series: 'Spider-Man, Amazing', issue: '300', scanMethod: 'manual' });
+    }
+    r = await call('GET', '/api/dev/requests');
+    assert(r.body.requests.some((q) => q.path === '/api/save' && q.ms >= 0));
     // Barcode: unsupported reported honestly
     r = await call('GET', '/api/lookup/barcode/75960608239300111');
     assert.strictEqual(r.body.supported, false);
@@ -88,6 +121,15 @@ const srv = http.createServer(app).listen(0, async () => {
     // xlsx export
     r = await call('GET', '/api/export/xlsx');
     assert.strictEqual(r.status, 200); assert(r.body.byteLength > 1000);
+    // Clearing needs confirm:true, backs up first, then empties the history
+    r = await call('POST', '/api/history/clear', {});
+    assert.strictEqual(r.status, 400);
+    const n = (await call('GET', '/api/scans')).body.scans.length;
+    r = await call('POST', '/api/history/clear', { confirm: true });
+    assert.strictEqual(r.status, 200); assert.strictEqual(r.body.cleared, n);
+    assert(fs.existsSync(path.join(r.body.backup, 'scans.jsonl')));
+    assert.strictEqual((await call('GET', '/api/scans')).body.scans.length, 0);
+    assert(!fs.existsSync(csvFile));
     console.log('smoke OK');
   } catch (e) { console.error(e); process.exitCode = 1; }
   srv.close();

@@ -20,17 +20,17 @@ export default function HelpPage() {
         </CardHeader>
         <CardContent>
           <Step n="1" title="Pick how to scan">
-            On the Scan page choose a tab: Barcode for newer comics, Cover text for older ones with no barcode, Manual to type everything yourself.
+            On the Scan page choose a tab: Barcode for comics with a barcode, Manual to type everything yourself. For a comic with no barcode, look it up (Google Lens works) and use Manual.
           </Step>
           <Step n="2" title="Take the photo">
             Tap the big button. Your phone camera opens. Keep the barcode or cover flat, close and in focus.
           </Step>
           <Step n="3" title="The app looks it up">
-            Cover text is read from the photo, then searched on the Grand Comics Database (GCD, comics.org). Barcodes can't be searched there, so
-            only the barcode number is filled in and you type the rest.
+            The barcode (with its 5 digit add-on) is read from the photo or the live camera and matched against the Grand Comics Database (GCD, comics.org).
+            In Manual you can search GCD by title and issue, or type everything.
           </Step>
           <Step n="4" title="Review">
-            Check every field and fix mistakes. Series and issue are required. If it says "Matched on GCD", tap the link to see that comic
+            Check every field and fix mistakes. Series and issue are required. Fill in Signed, Graded, Wall book, Price, Stock and Paid for if they apply. If it says "Matched on GCD", tap the link to see that comic
             on comics.org and confirm it's the right one.
           </Step>
           <Step n="5" title="Save">
@@ -40,12 +40,11 @@ export default function HelpPage() {
       </Card>
 
       <Card>
-        <CardHeader><CardTitle>The three scan types</CardTitle></CardHeader>
+        <CardHeader><CardTitle>The scan types</CardTitle></CardHeader>
         <CardContent>
-          <Step n="·" title="Barcode">Reads the barcode number from a photo. Fastest for modern comics.</Step>
-          <Step n="·" title="Cover text">Reads the title, issue number and date printed on the cover. Best guess only, so always review it.</Step>
+          <Step n="·" title="Barcode">Reads the barcode number and add-on from a photo or the live camera. Fastest for modern comics.</Step>
           <Step n="·" title="Manual">Type the details by hand. Use it when a photo can't be read.</Step>
-          <p className="text-sm text-muted-foreground pt-3">Each saved row records which of these was used.</p>
+          <p className="text-sm text-muted-foreground pt-3">Each saved row records how it was entered: barcode photo, barcode scan, barcode typed or manually inputted.</p>
         </CardContent>
       </Card>
 
@@ -53,7 +52,7 @@ export default function HelpPage() {
         <CardHeader><CardTitle>Where things are</CardTitle></CardHeader>
         <CardContent>
           <Step n="·" title="History">Everything you've scanned, newest first. A red "not saved" tag means that scan failed to write.</Step>
-          <Step n="·" title="Export">Download your list as .csv or .xlsx. Your data lives in scans.csv on the computer running the app.</Step>
+          <Step n="·" title="Export">Download your list as .csv or .xlsx, then clear the history if you want. A backup copy is kept first.</Step>
         </CardContent>
       </Card>
 

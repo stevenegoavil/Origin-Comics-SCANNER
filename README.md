@@ -69,34 +69,37 @@ Ignore the address that says "Ethernet". Your phone can't reach it.
 
 ## Scan a comic
 
-Open the **Scan** page. Pick one of three ways:
+Open the **Scan** page. Pick one of two ways:
 
 | Tab | Use it for | How |
 |---|---|---|
-| **Barcode** | Newer comics with a barcode | Tap **Browse…**, take a photo of the barcode, keep it flat, close and in focus. |
-| **Cover text** | Older comics with no barcode | Tap **Browse…**, take a photo of the front cover. The title, issue and date are read from it. |
-| **Manual** | Anything else | Tap **Enter by hand** and type the details. |
+| **Barcode** | Comics with a barcode | **Scan barcode (take photo)**, or **Start live camera scan** (needs the https address). The 5-digit add-on beside the barcode is read too, or type it in the Add-on box. |
+| **Manual** | Anything else, including old comics with no barcode | Search GCD by title and issue, or tap **Enter by hand** and type the details. |
+
+For a comic with no barcode, look it up (Google Lens works) and use Manual.
 
 After a scan you land on the **Review** form:
 
 1. Check every field. Fix anything that's wrong or empty (series and issue are required).
-2. If you see **Matched on GCD ↗ check it**, tap it to open that comic on comics.org and make sure it's the right one.
-3. Tap **Save**.
+2. Fill in what applies: **Price**, **Stock**, **Paid for** (optional, any text), **Signed** and who signed it, **Graded**, who graded it and the grade, **Wall book**, **Notes**.
+3. If you see **Matched on GCD ↗ check it**, tap it to open that comic on comics.org and make sure it's the right one.
+4. Tap **Save**.
 
-You'll see a confirmation such as `Saved to notes file (scans.csv)`. If the save fails you'll see an error instead, and nothing is written.
+You'll see a confirmation such as `Saved to notes file (scans.csv). Backup copy updated.` If the save fails you'll see an error instead, and nothing is written.
 
-**Good to know:** barcode scans can't be looked up automatically (GCD has no barcode search), so after a barcode scan only the barcode is filled in and you type the rest. Every saved row records how it was scanned: `barcode`, `ocr` or `manual`.
+Every saved row records how it was entered: **barcode photo**, **barcode scan** (live camera), **barcode typed** or **manually inputted**. A half-filled form is kept if you switch tabs or reload.
 
 ---
 
 ## See what you've scanned
 
-- **History** page: every comic you've scanned, newest first. Tap a title to open it on GCD. A red **not saved** tag means that scan failed to write.
-- **Export** page: explains what is saved and where, and lets you download your list as a `.csv` (opens in Excel or imports into Google Sheets) or as an `.xlsx` Excel file.
+- **History** page: a list of every comic, newest first, with your small photo and the GCD cover. A blue title opens that comic on GCD. A **not exported** tag means it hasn't been downloaded yet. Each row has **Delete**, and the top has **Delete history**. Anything not exported yet asks you twice.
+- **Export** page: download the list as `.csv` or `.xlsx`. The first columns (Title, Signed by, Payed for, Price, Stock, Notes) follow the inventory sheet. After a download you can clear the history; everything is copied to the backup folder and checked first.
+- **Dev** page: timing for each step of a scan, every request between the phone and the computer, camera diagnostics, and the raw GCD data.
 - **Help** page: the same steps as this guide, inside the app.
-- **Dark mode / Light mode** button (top right): switches the colors. It remembers your choice.
+- **Dark mode / Light mode** button (top right): switches the colors.
 
-Your scans are also stored on the computer at `backend\data\scans.csv`.
+Your scans are stored on the computer in `backend\data` (`scans.csv`, `scans.jsonl`, and a `photos` folder). A backup copy is kept in `D:\ORIGIN_backfiles` (change it with `BACKUP_DIR` in `backend\.env`): a `live` folder updated after every save, `cleared-...` folders made before history is cleared, and `deleted` for single deletions.
 
 ---
 
@@ -116,7 +119,7 @@ Click each terminal window and press **Ctrl + C** to stop. Your saved scans stay
 | Page opens but saving or lookups fail | The backend isn't running. Start it first (`npm start` in `backend`). |
 | `GCD rate limit reached` | Wait the number of seconds shown. Without a GCD login the limit is 30 lookups an hour. |
 | No barcode found in the photo | Move closer, keep the barcode flat and well lit, and try again, or use **Manual**. |
-| No live camera button | Normal. Live scanning only works in Chrome over https. The photo button works everywhere. |
+| No live camera button, or it won't start | Live scanning needs an https address. Open the **Dev** page: it shows whether the page is secure and the exact camera error. The photo button works everywhere. |
 
 ---
 
