@@ -3,6 +3,7 @@ const path = require('path');
 const express = require('express');
 const ExcelJS = require('exceljs');
 const gcd = require('./src/gcd');
+const barcodeDb = require('./src/barcode');
 const sheets = require('./src/sheets');
 const store = require('./src/store');
 const { COLUMNS, SCAN_METHODS, toRow } = require('./src/columns');
@@ -29,8 +30,12 @@ app.post('/api/lookup/text', wrap(async (req, res) => {
 }));
 
 app.get('/api/lookup/barcode/:code', wrap(async (req, res) => {
-  const r = await gcd.searchByBarcode(req.params.code);
-  res.json({ ok: true, ...r, barcode: req.params.code });
+  const r = barcodeDb.lookup(req.params.code);
+  if (!r) {
+    return res.json({ ok: true, supported: false, matches: [], total: 0, matchType: 'none',
+      reason: 'GCD_DB_PATH is not set in backend/.env, so barcodes cannot be matched.', barcode: req.params.code });
+  }
+  res.json({ ok: true, supported: true, ...r, barcode: req.params.code });
 }));
 
 app.get('/api/issue/:id', wrap(async (req, res) => {
@@ -100,6 +105,7 @@ if (require.main === module) {
   app.listen(PORT, () => {
     console.log(`Ero Jiji Comics-SCAN on :${PORT}`);
     console.log(`Saving to: ${process.env.SAVE_TARGET || 'csv'}${(process.env.SAVE_TARGET || 'csv') === 'csv' ? ' (data/scans.csv)' : ''}`);
+    console.log(barcodeDb.status().message);
     gcd.checkLogin().then(console.log);
   });
 }

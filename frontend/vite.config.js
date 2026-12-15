@@ -1,12 +1,14 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import basicSsl from '@vitejs/plugin-basic-ssl'
 import tailwindcss from '@tailwindcss/vite'
 import path from 'path'
 
 // The JS backend is called through same-origin /api so the browser never needs CORS.
 // Dev: proxied here (set API_TARGET if the backend is not on :3000).
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  // basicSsl: a self-signed https certificate, so the phone allows live camera scanning on the LAN
+  plugins: [react(), tailwindcss(), basicSsl()],
   resolve: {
     alias: { '@': path.resolve(__dirname, './src') },
     dedupe: ['react', 'react-dom'],

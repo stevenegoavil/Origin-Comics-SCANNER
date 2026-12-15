@@ -6,7 +6,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { RunLog, MethodBadge, PhotoButton } from '@/components/bits';
 import { lookupBarcode, lookupText, lookupIssue, lookupIssueFull, saveComic, gcdUrl } from '@/lib/api';
 import { readCover, guessFields } from '@/lib/ocr';
-import { decodePhoto } from '@/lib/barcode';
+import { decodePhoto, readCode } from '@/lib/barcode';
 import { useRunner } from '@/lib/use-runner';
 import { startTrace, setTrace, getTrace } from '@/lib/trace';
 
@@ -252,10 +252,15 @@ function Results({ gcd, base, onResult }) {
 
 function BarcodeTab({ onResult }) {
   const video = useRef(null);
+  const canvas = useRef(null);
   const stream = useRef(null);
   const [active, setActive] = useState(false);
-  const supported = typeof window !== 'undefined' && 'BarcodeDetector' in window;
+  const [code, setCode] = useState('');
+  const [addOn, setAddOn] = useState('');
+  const [shown, setShown] = useState(10);
+  const [look, setLook] = useState({ rows: [], total: 0, matchType: null, searched: false, busy: false, error: null, note: '' });
   const runner = useRunner();
+  const canLive = typeof navigator !== 'undefined' && Boolean(navigator.mediaDevices?.getUserMedia);
 
   const stop = () => {
     stream.current?.getTracks().forEach((t) => t.stop());
@@ -264,52 +269,188 @@ function BarcodeTab({ onResult }) {
   };
   useEffect(() => stop, []);
 
-  const found = async (code, log) => {
-    log(`Read ${code}, looking up…`);
-    const r = await lookupBarcode(code).catch((e) => ({ matches: [], lookupError: e.message }));
-    startTrace({ ...NEW_TRACE, barcode: code, request: { barcode: code }, response: r, matches: r.matches ?? [], error: r.lookupError ?? null });
-    if (r.lookupError) log(`Barcode lookup failed: ${r.lookupError}`);
-    if (!r.supported) log('GCD has no barcode search: fill in the details by hand.');
-    onResult({ ...EMPTY, ...(r.matches?.[0] ?? {}), barcode: code });
+  const lookup = async (full, log) => {
+    const digits = full.replace(/\D/g, '');
+    setShown(10);
+    setLook((l) => ({ ...l, busy: true, error: null, searched: false, rows: [] }));
+    log?.(`Looking up ${digits} in the local GCD database…`);
+    let r;
+    try {
+      r = await lookupBarcode(digits);
+    } catch (e) {
+      startTrace({ ...NEW_TRACE, barcode: digits, request: { barcode: digits }, response: e.debug ?? null, error: e.message });
+      setLook((l) => ({ ...l, busy: false, searched: true, error: e.message }));
+      throw e;
+    }
+    startTrace({ ...NEW_TRACE, barcode: digits, request: { barcode: digits }, response: r, matches: r.matches ?? [] });
+    const base = { ...EMPTY, barcode: digits };
+    if (!r.supported) {
+      setLook({ rows: [], total: 0, matchType: 'none', searched: true, busy: false, error: null, note: r.reason });
+      onResult(base);
+      return;
+    }
+    const note = {
+      exact: '',
+      'upc-only': 'No add-on was given, so these are every issue that shares the main code. Enter the 5-digit add-on to narrow it down.',
+      'upc-fallback': 'That exact code is not in GCD. These share its main code; the right issue may not be listed.',
+      none: 'Nothing in GCD has that barcode. Fill in the details by hand, or try the cover text.',
+    }[r.matchType];
+    setLook({ rows: r.matches, total: r.total, matchType: r.matchType, searched: true, busy: false, error: null, note });
+    if (r.matchType === 'exact' && r.matches.length === 1) {
+      log?.('One exact match, fetching the full issue record…');
+      const full2 = await lookupIssueFull(r.matches[0].gcdId);
+      const form = { ...EMPTY, ...base, ...filled(full2.issue) };
+      setTrace({ picked: r.matches[0], detail: full2, form });
+      onResult(form);
+      log?.('Review form filled in below.');
+    } else if (r.matchType === 'none') {
+      onResult(base);
+    }
   };
 
-  const pickPhoto = (file) => {
-    runner.run(async (log) => {
-      log('Reading barcode…');
-      await found(await decodePhoto(file), log);
-    });
+  // A scan gives a main code and maybe an add-on. Only a full code (or the person's choice) goes on to the lookup.
+  const accept = (p, log) => {
+    setCode(p.main);
+    setAddOn(p.addOn);
+    if (p.addOn) return lookup(p.full, log);
+    log?.(`Read ${p.main} but no add-on. Type the 5 digits printed beside the barcode, or tap "No add-on".`);
+    setLook({ rows: [], total: 0, matchType: null, searched: false, busy: false, error: null, note: '' });
+  };
+
+  const pickPhoto = (file) => runner.run(async (log) => {
+    log(`Photo received (${Math.round(file.size / 1024)} KB), reading barcode…`);
+    await accept(await decodePhoto(file, log), log);
+  });
+
+  // Focus. Many phones only expose manual focus to web pages, so "refocus" steps through a few
+  // focus distances while the scan loop keeps trying each frame. Tapping the camera does a step.
+  const focus = useRef({ track: null, caps: null, dists: [], i: -1, log: null });
+
+  const refocus = async () => {
+    const { track, caps, dists, log } = focus.current;
+    if (!track || !caps) return;
+    try {
+      if (caps.focusMode?.includes('single-shot')) {
+        await track.applyConstraints({ advanced: [{ focusMode: 'single-shot' }] });
+        log?.('Refocusing…');
+      } else if (dists.length) {
+        focus.current.i = (focus.current.i + 1) % dists.length;
+        const d = dists[focus.current.i];
+        await track.applyConstraints({ advanced: [{ focusMode: 'manual', focusDistance: d }] });
+        log?.(`Focus distance ${d.toFixed(2)}`);
+      }
+    } catch (e) {
+      log?.(`Focus change failed: ${e.message}`);
+    }
   };
 
   const start = () => runner.run(async (log) => {
-    const detector = new window.BarcodeDetector({ formats: ['ean_13', 'upc_a', 'upc_e', 'ean_8'] });
-    stream.current = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+    stream.current = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+    });
     video.current.srcObject = stream.current;
     await video.current.play();
     setActive(true);
-    log('Point the camera at the barcode');
-    for (;;) {
-      if (!stream.current) return;
-      const [hit] = await detector.detect(video.current).catch(() => []);
-      if (hit) {
+    const track = stream.current.getVideoTracks()[0];
+    let caps = {};
+    try { caps = track.getCapabilities?.() ?? {}; } catch { /* some browsers have no capabilities */ }
+    const modes = caps.focusMode ?? [];
+    const fd = caps.focusDistance;
+    const dists = fd && Number.isFinite(fd.min) && Number.isFinite(fd.max)
+      ? [0.1, 0.14, 0.2, 0.28, 0.4].map((d) => Math.min(fd.max, Math.max(fd.min, d))).filter((d, i, arr) => arr.indexOf(d) === i)
+      : [];
+    focus.current = { track, caps, dists, i: -1, log };
+    try {
+      if (modes.includes('continuous')) {
+        await track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] });
+        log('Autofocus: continuous.');
+      } else {
+        log(`Focus modes offered by this camera: ${modes.join(', ') || 'none'}${dists.length ? '; focus distance can be set' : '; no focus distance control'}. Tap the camera to refocus.`);
+        await refocus();
+      }
+    } catch (e) {
+      log(`Autofocus request failed: ${e.message}`);
+    }
+    log('Hold the barcode about 15 cm away, keep it still, and tap the camera if it looks blurry.');
+    let mainOnly = null;
+    let lastFocusStep = Date.now();
+    const startedAt = Date.now();
+    while (stream.current) {
+      const v = video.current;
+      if (v.videoWidth) {
+        // Read exactly what the box shows: the middle of the frame, cropped to the box's 16:9 shape.
+        const A = 16 / 9;
+        let sx = 0; let sy = 0; let sw = v.videoWidth; let sh = v.videoHeight;
+        if (sw / sh < A) { sh = Math.round(sw / A); sy = Math.round((v.videoHeight - sh) / 2); }
+        else { sw = Math.round(sh * A); sx = Math.round((v.videoWidth - sw) / 2); }
+        const k = Math.min(1, 1600 / Math.max(sw, sh));
+        const c = canvas.current;
+        c.width = Math.round(sw * k); c.height = Math.round(sh * k);
+        const ctx = c.getContext('2d', { willReadFrequently: true });
+        ctx.drawImage(v, sx, sy, sw, sh, 0, 0, c.width, c.height);
+        const p = await readCode(ctx.getImageData(0, 0, c.width, c.height)).catch(() => null);
+        if (p?.addOn) { stop(); await accept(p, log); return; }
+        if (p && !mainOnly) { mainOnly = p; log(`Read ${p.main}. Keep going until the add-on is read, or stop and type it.`); setCode(p.main); }
+        // Nothing read for a few seconds on a manual-focus camera: try the next focus distance.
+        if (!p && !modes.includes('continuous') && Date.now() - lastFocusStep > 2500) { lastFocusStep = Date.now(); await refocus(); }
+      }
+      if (mainOnly && Date.now() - startedAt > 15000) {
         stop();
-        await found(hit.rawValue, log);
+        await accept(mainOnly, log);
         return;
       }
-      await new Promise((r) => setTimeout(r, 250));
+      await new Promise((r) => setTimeout(r, 120));
     }
   });
 
+  const typed = (setter, n) => (e) => setter(e.target.value.replace(/\D/g, '').slice(0, n));
+  const go = (withAddOn) => runner.run((log) => lookup(withAddOn ? `${code}${addOn}` : code, log));
+  const codeOk = code.length >= 12;
+
+  const gcd = {
+    rows: look.rows.slice(0, shown), total: look.total, hasMore: shown < look.rows.length, busy: false,
+    error: null, searched: false, query: null, page: 1,
+    search: () => setShown((n) => n + 10),
+  };
+
   return (
     <div className="space-y-3">
-      {!supported && (
-        <p className="text-sm text-muted-foreground">Live camera scanning needs a secure page (https) in this browser. Take a photo of the barcode instead.</p>
-      )}
-      <video ref={video} playsInline muted className={`w-full border ${active ? '' : 'hidden'}`} />
-      {supported && (active
+      <video ref={video} playsInline muted onClick={refocus} className={`w-full aspect-video object-cover bg-black border ${active ? '' : 'hidden'}`} />
+      <canvas ref={canvas} className="hidden" />
+      {canLive && (active
         ? <Button variant="secondary" size="lg" className="w-full h-14 text-base" onClick={stop}>Stop camera</Button>
         : <Button variant="secondary" size="lg" className="w-full h-14 text-base" onClick={start} disabled={runner.busy}>Start live camera scan</Button>)}
+      {!canLive && (
+        <p className="text-sm text-muted-foreground">Live camera scanning needs a secure page (https) in this browser. Take a photo of the barcode instead.</p>
+      )}
       <PhotoButton onFile={pickPhoto} disabled={runner.busy}>Scan barcode (take photo)</PhotoButton>
+
+      <div className="grid grid-cols-3 gap-3 items-end">
+        <label className="col-span-2 block text-sm text-muted-foreground">Barcode (12 or 13 digits)
+          <input className={input} value={code} onChange={typed(setCode, 13)} placeholder="759606081967" inputMode="numeric" />
+        </label>
+        <label className="block text-sm text-muted-foreground">Add-on (5)
+          <input className={input} value={addOn} onChange={typed(setAddOn, 5)} placeholder="00111" inputMode="numeric" />
+        </label>
+      </div>
+      <div className="flex gap-2">
+        <Button type="button" variant="secondary" size="lg" className="flex-1 h-12 text-base" onClick={() => go(true)} disabled={runner.busy || !codeOk || addOn.length !== 5}>
+          Look up with add-on
+        </Button>
+        <Button type="button" variant="outline" size="lg" className="h-12 text-base" onClick={() => go(false)} disabled={runner.busy || !codeOk}>
+          No add-on
+        </Button>
+      </div>
       <RunLog runner={runner} />
+
+      {look.error && <p className="text-sm text-destructive break-words">{look.error}</p>}
+      {look.note && <p className="text-sm text-muted-foreground">{look.note}</p>}
+      {look.searched && look.rows.length > 0 && (
+        <p className="text-sm text-muted-foreground">
+          {look.matchType === 'exact' ? `${look.total} exact match${look.total === 1 ? '' : 'es'}` : `${look.total} possible match${look.total === 1 ? '' : 'es'}`} (base issue first, then variants).
+        </p>
+      )}
+      <Results gcd={gcd} base={{ barcode: `${code}${addOn}`.replace(/\D/g, '') }} onResult={onResult} />
     </div>
   );
 }

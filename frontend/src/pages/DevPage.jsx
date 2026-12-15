@@ -129,6 +129,12 @@ export default function DevPage() {
               {trace.error && <p className="mt-2 text-sm text-destructive break-words">Error: {trace.error}</p>}
             </Section>
 
+            {trace.response?.debug?.local && (
+              <Section title="3b. Local barcode lookup (GCD database file on this computer, no web request)">
+                <Pre>{pretty(trace.response.debug.local)}</Pre>
+              </Section>
+            )}
+
             <Section title={`4. Raw GCD record vs Review fields (${detail ? 'full issue record fetched when you picked' : trace.picked ? 'picked match' : 'match #1 from the list, nothing picked yet'})`}>
               {matches.length ? (
                 <>
