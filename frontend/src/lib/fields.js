@@ -27,6 +27,7 @@ export function splitBarcode(barcode, addOn) {
     return { barcode: long && d.endsWith(a) ? d.slice(0, -5) : d, addOn: a };
   }
   if (d.length === 17 || d.length === 18) return { barcode: d.slice(0, d.length - 5), addOn: d.slice(-5) };
+  if (d.length === 14 || d.length === 15) return { barcode: d.slice(0, d.length - 2), addOn: d.slice(-2) }; // 2 digit add-on
   return { barcode: d, addOn: '' };
 }
 

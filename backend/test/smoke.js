@@ -26,6 +26,8 @@ const srv = http.createServer(app).listen(0, async () => {
     r = await call('POST', '/api/save', { series: 'X-Men', issue: '1', scanMethod: 'barcode' });
     assert.strictEqual(r.status, 200); assert.strictEqual(r.body.ok, true);
     // Validation
+    r = await call('POST', '/api/save', { series: 'X-Men', issue: '1', scanMethod: 'manual' });
+    assert.strictEqual(r.status, 400); // a manual entry needs a cover photo
     r = await call('POST', '/api/save', { series: 'X-Men' });
     assert.strictEqual(r.status, 400);
     // scanMethod must be barcode / ocr / manual
@@ -34,36 +36,40 @@ const srv = http.createServer(app).listen(0, async () => {
     r = await call('POST', '/api/save', { series: 'X-Men', issue: '1' });
     assert.strictEqual(r.status, 400);
     for (const m of ['ocr', 'manual']) {
-      r = await call('POST', '/api/save', { series: 'X-Men', issue: '1', scanMethod: m });
+      r = await call('POST', '/api/save', { series: 'X-Men', issue: '1', scanMethod: m, coverPhoto: 'data:image/jpeg;base64,AAAA' });
       assert.strictEqual(r.status, 200);
     }
     // Notes file (csv) target
     process.env.SAVE_TARGET = 'csv';
     const csvFile = path.join(process.env.DATA_DIR, 'scans.csv');
     const jpeg = 'data:image/jpeg;base64,' + Buffer.from('fakejpeg').toString('base64');
-    r = await call('POST', '/api/save', { series: 'Spider-Man, Amazing', issue: '300', publisher: 'Marvel "Comics"', scanMethod: 'manual',
+    r = await call('POST', '/api/save', { series: 'Spider-Man, Amazing', issue: '300', publisher: 'Marvel "Comics"', scanMethod: 'manual', coverPhoto: jpeg,
       barcode: '75960608196700111', signed: true, signedBy: 'Todd McFarlane', graded: true, gradedBy: 'CGC', grade: '9.8', wallBook: true, paidFor: 'Kyles friend', price: '40', photo: jpeg });
     assert.strictEqual(r.status, 200); assert.strictEqual(r.body.ok, true); assert.strictEqual(r.body.backup.ok, true);
     let lines = fs.readFileSync(csvFile, 'utf8').replace(/\r\n$/, '').split('\r\n');
     const before = lines.length; // header + earlier saves that were logged
-    assert(lines[0].startsWith('﻿Title,Signed by,Payed for ($),Price ($),Stock,Notes,Grade,Graded by,Date Added'));
+    assert(lines[0].replace(/^\uFEFF/, '').startsWith('Title,Signed by,Payed for ($),Price ($),Stock,Notes,Date Added,Signed,Graded,Graded by,Grade,Wall Book,Series'));
     const last = lines[lines.length - 1];
-    assert(last.startsWith('"Spider-Man, Amazing #300",Todd McFarlane,Kyles friend,40,1,,9.8,CGC,'));
+    assert(last.startsWith('"Spider-Man, Amazing #300",Todd McFarlane,Kyles friend,40,1,,'));
     assert(last.includes('"Marvel ""Comics"""'));
-    assert(last.includes(',759606081967,00111,')); // 17-digit scan split into barcode + add-on
-    assert(last.endsWith(',manual'));
+    assert(last.includes(',TRUE,TRUE,CGC,9.8,TRUE,'));
+    assert(last.includes(',759606081967,00111,manual,')); // 17-digit scan split into barcode + add-on; scan method next to barcode
+    assert(last.endsWith(',manual,'));
     r = await call('POST', '/api/save', { series: 'X-Men', issue: '2', scanMethod: 'barcode-live', barcode: '759606081967', addOn: '00211' });
     lines = fs.readFileSync(csvFile, 'utf8').replace(/\r\n$/, '').split('\r\n');
     assert.strictEqual(lines.length, before + 1);
     r = await call('GET', '/api/scans');
-    assert.strictEqual(r.body.scans[0].addOn, '00211'); assert.strictEqual(r.body.scans[1].signed, 'Yes');
+    assert.strictEqual(r.body.scans[0].addOn, '00211'); assert.strictEqual(r.body.scans[1].signed, true); assert.strictEqual(r.body.scans[0].signed, false);
+    const { splitBarcode } = require('../src/columns');
+    assert.deepStrictEqual(splitBarcode('07098933130308', ''), { barcode: '070989331303', addOn: '08' });
     assert(r.body.scans[1].photo.endsWith('.jpg'));
     r = await call('GET', '/api/photos/' + r.body.scans[1].photo);
     assert.strictEqual(r.status, 200);
     r = await call('GET', '/api/photos/..%2Fscans.jsonl');
     assert.notStrictEqual(r.status, 200);
     assert(fs.existsSync(path.join(process.env.BACKUP_DIR, 'live', 'scans.csv')));
-    assert(fs.readdirSync(path.join(process.env.BACKUP_DIR, 'live', 'photos')).length === 1);
+    assert.deepStrictEqual(fs.readdirSync(path.join(process.env.BACKUP_DIR, 'live', 'photos')).sort(), fs.readdirSync(path.join(process.env.DATA_DIR, 'photos')).sort()); // backup mirrors the photos, covers included
+    assert(fs.readdirSync(path.join(process.env.BACKUP_DIR, 'live', 'photos')).some((f) => f.endsWith('-cover.jpg')));
     r = await call('GET', '/api/export/csv');
     assert.strictEqual(r.status, 200);
     // exporting stamps rows as exported
@@ -79,9 +85,11 @@ const srv = http.createServer(app).listen(0, async () => {
       assert.strictEqual(r.status, 200);
       assert((await call('GET', '/api/scans')).body.scans.every((x) => x.id !== withPhoto.id));
       assert(!fs.existsSync(path.join(process.env.DATA_DIR, 'photos', withPhoto.photo)));
+      assert(!fs.existsSync(path.join(process.env.DATA_DIR, 'photos', withPhoto.coverPhoto)));
+      assert(fs.existsSync(path.join(process.env.BACKUP_DIR, 'deleted', 'photos', withPhoto.coverPhoto)));
       assert(fs.existsSync(path.join(process.env.BACKUP_DIR, 'deleted', 'photos', withPhoto.photo)));
       assert(!fs.readFileSync(csvFile, 'utf8').includes('Spider-Man, Amazing #300'));
-      await call('POST', '/api/save', { series: 'Spider-Man, Amazing', issue: '300', scanMethod: 'manual' });
+      await call('POST', '/api/save', { series: 'Spider-Man, Amazing', issue: '300', scanMethod: 'manual', coverPhoto: jpeg });
     }
     r = await call('GET', '/api/dev/requests');
     assert(r.body.requests.some((q) => q.path === '/api/save' && q.ms >= 0));

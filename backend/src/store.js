@@ -37,11 +37,11 @@ const atomicWrite = (file, text) => {
 };
 
 // Writes a small JPEG sent as a data URL. Returns the file name, or '' if there was none.
-function savePhoto(id, dataUrl) {
+function savePhoto(id, dataUrl, suffix = '') {
   const m = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl || '');
   if (!m) return '';
   fs.mkdirSync(PHOTOS(), { recursive: true });
-  const name = `${id}.jpg`;
+  const name = `${id}${suffix}.jpg`;
   fs.writeFileSync(path.join(PHOTOS(), name), Buffer.from(m[1], 'base64'));
   return name;
 }
@@ -76,13 +76,15 @@ function remove(id) {
   const dest = path.join(backupDir(), 'deleted');
   fs.mkdirSync(dest, { recursive: true });
   fs.appendFileSync(path.join(dest, 'deleted.jsonl'), JSON.stringify({ ...row, deletedAt: new Date().toISOString() }) + '\n');
-  if (row.photo && fs.existsSync(path.join(PHOTOS(), row.photo))) {
+  const files = [row.photo, row.coverPhoto].filter(Boolean);
+  for (const f of files) {
+    if (!fs.existsSync(path.join(PHOTOS(), f))) continue;
     fs.mkdirSync(path.join(dest, 'photos'), { recursive: true });
-    fs.copyFileSync(path.join(PHOTOS(), row.photo), path.join(dest, 'photos', row.photo));
+    fs.copyFileSync(path.join(PHOTOS(), f), path.join(dest, 'photos', f));
   }
   const rest = rows.filter((r) => r.id !== id);
   atomicWrite(JSONL(), rest.length ? rest.map((r) => JSON.stringify(r)).join('\n') + '\n' : '');
-  if (row.photo) fs.rmSync(path.join(PHOTOS(), row.photo), { force: true });
+  for (const f of files) fs.rmSync(path.join(PHOTOS(), f), { force: true });
   rebuildCsv();
   return row;
 }

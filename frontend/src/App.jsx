@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Routes, Route, NavLink } from 'react-router-dom';
+import { Routes, Route, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import ScanPage from '@/pages/ScanPage';
 import HistoryPage from '@/pages/HistoryPage';
 import { Button } from '@/components/ui/button';
@@ -9,6 +9,24 @@ import ExportPage from '@/pages/ExportPage';
 import DevPage from '@/pages/DevPage';
 
 const link = ({ isActive }) => `text-xs uppercase tracking-wide ${isActive ? 'text-foreground' : 'text-muted-foreground'}`;
+
+// A bare "_" that most people will ignore. Press it to open the Dev page (it then reads "Dev");
+// press "Dev" to go back to where you were (it is a "_" again).
+function DevToggle() {
+  const { pathname, state } = useLocation();
+  const navigate = useNavigate();
+  const open = pathname === '/dev';
+  return (
+    <button
+      type="button"
+      aria-label={open ? 'Close Dev page' : 'Open Dev page'}
+      onClick={() => (open ? navigate(state?.from ?? '/') : navigate('/dev', { state: { from: pathname } }))}
+      className="absolute right-0 top-full h-4 text-xs leading-none text-muted-foreground/50 hover:text-muted-foreground px-2 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      {open ? 'Dev' : '_'}
+    </button>
+  );
+}
 
 function ThemeToggle({ theme, set }) {
   const next = theme === 'light' ? 'dark' : 'light';
@@ -54,14 +72,16 @@ export default function App() {
       <header className="mb-8">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <Title theme={theme} />
-          <ThemeToggle theme={theme} set={set} />
+          <div className="relative">
+            <ThemeToggle theme={theme} set={set} />
+            <DevToggle />
+          </div>
         </div>
         <nav className="flex gap-5 mt-5 pt-3 border-t">
           <NavLink to="/" end className={link}>Scan</NavLink>
           <NavLink to="/history" className={link}>History</NavLink>
           <NavLink to="/export" className={link}>Export</NavLink>
           <NavLink to="/help" className={link}>Help</NavLink>
-          <NavLink to="/dev" className={link}>Dev</NavLink>
         </nav>
       </header>
       <Routes>

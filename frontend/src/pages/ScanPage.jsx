@@ -23,7 +23,7 @@ const filled = (m) => Object.fromEntries(
 
 const check = 'size-5 accent-current';
 
-function Review({ method, fields, setFields, photo, onSaved }) {
+function Review({ method, fields, setFields, photo, setPhoto, coverPhoto, setCoverPhoto, onSaved }) {
   const runner = useRunner();
   const set = (k) => (e) => setFields({ ...fields, [k]: e.target.value });
   const toggle = (k) => (e) => setFields({ ...fields, [k]: e.target.checked });
@@ -32,9 +32,10 @@ function Review({ method, fields, setFields, photo, onSaved }) {
   const save = (e) => {
     e.preventDefault();
     runner.run(async (log) => {
+      if (method === 'manual' && !coverPhoto) throw new Error('Take a photo of the cover first. It is required for a manual entry.');
       tlMark('save sent');
       const { coverUrl, ...rest } = fields;
-      const r = await saveComic({ ...rest, coverUrl, scanMethod: method, photo: photo || undefined });
+      const r = await saveComic({ ...rest, coverUrl, scanMethod: method, photo: photo || undefined, coverPhoto: coverPhoto || undefined });
       tlMark('save done');
       log(r.message);
       onSaved(r, `${fields.series} #${fields.issue}`);
@@ -53,13 +54,25 @@ function Review({ method, fields, setFields, photo, onSaved }) {
         </CardDescription>
       </CardHeader>
       <CardContent>
-        {(fields.coverUrl || photo) && (
+        {(fields.coverUrl || photo || coverPhoto) && (
           <div className="flex gap-3 mb-4">
-            {photo && <img src={photo} alt="Your photo" className="h-28 border" />}
+            {coverPhoto && <img src={coverPhoto} alt="Your cover photo" className="h-28 border" />}
+            {photo && <img src={photo} alt="Your barcode photo" className="h-28 border" />}
             {fields.coverUrl && <img src={fields.coverUrl} alt="Cover from GCD" loading="lazy" referrerPolicy="no-referrer" className="h-28 border" />}
           </div>
         )}
-        <form onSubmit={save} className="space-y-3">
+        <form onSubmit={save} className="space-y-3 [&_label]:min-w-0">
+          {method === 'manual' && (
+            <div className="space-y-2">
+              <PhotoButton onFile={async (f) => setCoverPhoto(await fileToJpeg(f).catch(() => ''))}>
+                {coverPhoto ? 'Retake cover photo' : 'Take cover photo (required)'}
+              </PhotoButton>
+              <PhotoButton onFile={async (f) => setPhoto(await fileToJpeg(f).catch(() => ''))}>
+                {photo ? 'Retake barcode photo' : 'Take barcode photo (optional)'}
+              </PhotoButton>
+              {!coverPhoto && <p className="text-sm text-amber-500">A cover photo is required before you can save.</p>}
+            </div>
+          )}
           <label className="block text-sm text-muted-foreground">Series
             <input className={input} value={fields.series} onChange={set('series')} required />
           </label>
@@ -105,7 +118,7 @@ function Review({ method, fields, setFields, photo, onSaved }) {
               <input className={input} value={fields.stock} onChange={digits('stock', 4)} inputMode="numeric" />
             </label>
             <label className="block text-sm text-muted-foreground">Paid for ($)
-              <input className={input} value={fields.paidFor} onChange={set('paidFor')} placeholder="optional" />
+              <input className={input} value={fields.paidFor} onChange={set('paidFor')} />
             </label>
           </div>
           <div className="grid grid-cols-[auto_1fr] gap-3 items-end">
@@ -114,7 +127,7 @@ function Review({ method, fields, setFields, photo, onSaved }) {
               <input className={input} value={fields.signedBy} onChange={set('signedBy')} disabled={!fields.signed} placeholder="artist or whoever" />
             </label>
           </div>
-          <div className="grid grid-cols-[auto_1fr_5rem] gap-3 items-end">
+          <div className="grid grid-cols-[auto_1fr_4.5rem] gap-3 items-end">
             <label className="flex items-center gap-2 text-sm pb-3"><input type="checkbox" className={check} checked={fields.graded} onChange={toggle('graded')} />Graded</label>
             <label className="block text-sm text-muted-foreground">Graded by
               <input className={input} value={fields.gradedBy} onChange={set('gradedBy')} disabled={!fields.graded} placeholder="CGC, CBCS…" />
@@ -584,11 +597,11 @@ function BarcodeTab({ onResult: emitResult }) {
           <input className={input} value={addOn} onChange={typed(setAddOn, 5)} placeholder="00111" inputMode="numeric" />
         </label>
       </div>
-      <div className="flex gap-2">
-        <Button type="button" variant="secondary" size="lg" className="flex-1 h-12 text-base" onClick={() => go(true)} disabled={runner.busy || !codeOk || addOn.length !== 5}>
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" variant="secondary" size="lg" className="flex-1 min-w-[10rem] h-auto min-h-12 whitespace-normal text-base" onClick={() => go(true)} disabled={runner.busy || !codeOk || addOn.length !== 5}>
           Look up with add-on
         </Button>
-        <Button type="button" variant="outline" size="lg" className="h-12 text-base" onClick={() => go(false)} disabled={runner.busy || !codeOk}>
+        <Button type="button" variant="outline" size="lg" className="flex-1 min-w-[8rem] h-auto min-h-12 whitespace-normal text-base" onClick={() => go(false)} disabled={runner.busy || !codeOk}>
           No add-on
         </Button>
       </div>
@@ -606,7 +619,7 @@ function BarcodeTab({ onResult: emitResult }) {
   );
 }
 
-function ManualTab({ onResult }) {
+function ManualTab({ onResult, formOpen, onClose }) {
   const gcd = useGcdSearch();
   const [query, setQuery] = useState({ title: '', issue: '', year: '' });
   const search = () => {
@@ -619,7 +632,15 @@ function ManualTab({ onResult }) {
       <p className="text-sm text-muted-foreground">Type what you know and search GCD, or skip it and enter everything by hand.</p>
       <SearchForm query={query} setQuery={setQuery} onSearch={search} busy={gcd.busy} />
       <Results gcd={gcd} base={{}} onResult={onResult} />
-      <Button variant="secondary" size="lg" className="w-full h-14 text-base" onClick={() => onResult({ ...EMPTY })}>Enter by hand (barcode, add-on and every field)</Button>
+      <Button
+        variant={formOpen ? 'outline' : 'secondary'}
+        size="lg"
+        className="w-full h-14 text-base"
+        aria-expanded={formOpen}
+        onClick={() => (formOpen ? onClose() : onResult({ ...EMPTY }))}
+      >
+        {formOpen ? 'Close form' : 'Enter by hand'}
+      </Button>
     </div>
   );
 }
@@ -652,20 +673,33 @@ export default function ScanPage() {
   const [fields, setFields] = useState(draft?.fields ? { ...EMPTY, ...draft.fields } : null);
   const [reviewMethod, setReviewMethod] = useState(draft?.method || 'manual');
   const [photo, setPhoto] = useState(draft?.photo || '');
+  const [coverPhoto, setCoverPhoto] = useState(draft?.coverPhoto || '');
   const [added, setAdded] = useState(null);
+
+  // Leaving the Scan page drops an unsaved review.
+  useEffect(() => () => { try { localStorage.removeItem(DRAFT); } catch { /* optional */ } }, []);
 
   useEffect(() => {
     try {
-      if (fields) localStorage.setItem(DRAFT, JSON.stringify({ fields, method: reviewMethod, photo }));
+      if (fields) localStorage.setItem(DRAFT, JSON.stringify({ fields, method: reviewMethod, photo, coverPhoto }));
       else localStorage.removeItem(DRAFT);
     } catch { /* storage full or unavailable: the draft is only a convenience */ }
-  }, [fields, reviewMethod, photo]);
+  }, [fields, reviewMethod, photo, coverPhoto]);
 
   const show = (defaultMethod) => (f, m, p) => {
     setAdded(null);
     setReviewMethod(m || defaultMethod);
     setPhoto(p || '');
+    setCoverPhoto('');
     setFields(withSplitBarcode({ ...EMPTY, ...f }));
+  };
+
+  // Pressing "Enter by hand" again closes the form. Ask first if something was already typed or photographed.
+  const closeForm = () => {
+    const typed = fields && ['series', 'issue', 'coverDate', 'publisher', 'creators', 'coverPrice', 'variant', 'barcode', 'addOn', 'price', 'paidFor', 'notes', 'signedBy', 'gradedBy', 'grade']
+      .some((k) => String(fields[k] ?? '').trim()) ;
+    if ((typed || photo || coverPhoto) && !window.confirm('Close the form and discard what you entered?')) return;
+    setFields(null); setPhoto(''); setCoverPhoto('');
   };
 
   return (
@@ -677,18 +711,20 @@ export default function ScanPage() {
           <CardDescription>Barcode first, manual as the fallback.</CardDescription>
         </CardHeader>
         <CardContent>
-          <Tabs value={method} onValueChange={setMethod}>
+          <Tabs value={method} onValueChange={(m) => { setMethod(m); setFields(null); setPhoto(''); setCoverPhoto(''); }}>
             <TabsList variant="line">
               <TabsTrigger value="barcode">Barcode</TabsTrigger>
               <TabsTrigger value="manual">Manual</TabsTrigger>
             </TabsList>
             <TabsContent value="barcode" className="pt-4"><BarcodeTab onResult={show('barcode-typed')} /></TabsContent>
-            <TabsContent value="manual" className="pt-4"><ManualTab onResult={show('manual')} /></TabsContent>
+            <TabsContent value="manual" className="pt-4">
+              <ManualTab onResult={show('manual')} formOpen={Boolean(fields) && reviewMethod === 'manual'} onClose={closeForm} />
+            </TabsContent>
           </Tabs>
         </CardContent>
       </Card>
       {fields && (
-        <Review method={reviewMethod} fields={fields} setFields={setFields} photo={photo} onSaved={(r, title) => { setFields(null); setPhoto(''); setAdded({ title, backup: r.backup }); window.scrollTo({ top: 0, behavior: 'smooth' }); }} />
+        <Review method={reviewMethod} fields={fields} setFields={setFields} photo={photo} setPhoto={setPhoto} coverPhoto={coverPhoto} setCoverPhoto={setCoverPhoto} onSaved={(r, title) => { setFields(null); setPhoto(''); setCoverPhoto(''); setAdded({ title, backup: r.backup }); window.scrollTo({ top: 0, behavior: 'smooth' }); }} />
       )}
     </>
   );

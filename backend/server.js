@@ -77,7 +77,7 @@ app.get('/api/dev/lookups', (_req, res) => res.json({ ok: true, lookups: gcd.get
 
 // Layer 4: save. SUCCESS only after the write resolves.
 app.post('/api/save', wrap(async (req, res) => {
-  const { photo, ...body } = req.body || {};
+  const { photo, coverPhoto, ...body } = req.body || {};
   const d = { ...body, scannedAt: new Date().toISOString() };
   if (!d.series || !d.issue) {
     return res.status(400).json({ ok: false, error: 'series and issue are required' });
@@ -85,12 +85,18 @@ app.post('/api/save', wrap(async (req, res) => {
   if (!SCAN_METHODS.includes(d.scanMethod)) {
     return res.status(400).json({ ok: false, error: `scanMethod must be one of: ${SCAN_METHODS.join(', ')}` });
   }
+  // A comic typed in by hand has no barcode to identify it, so a photo of the cover is required.
+  if (d.scanMethod === 'manual' && !/^data:image\/jpeg;base64,/.test(coverPhoto || '')) {
+    return res.status(400).json({ ok: false, error: 'A cover photo is required for a manual entry.' });
+  }
   const id = require('crypto').randomUUID();
   const entry = normalize({ ...d, id });
   try {
     entry.photo = store.savePhoto(id, photo);
+    entry.coverPhoto = store.savePhoto(id, coverPhoto, '-cover');
   } catch (e) {
-    entry.photo = '';
+    entry.photo = entry.photo || '';
+    entry.coverPhoto = entry.coverPhoto || '';
   }
   const target = process.env.SAVE_TARGET || 'csv';
   if (target === 'csv') {
