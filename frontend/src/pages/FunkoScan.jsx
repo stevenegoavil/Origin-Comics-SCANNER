@@ -5,7 +5,7 @@ import { RunLog, MethodBadge, PhotoButton } from '@/components/bits';
 import { lookupFunko, saveFunko } from '@/lib/api';
 import { decodePhoto, readCode } from '@/lib/barcode';
 import { useRunner } from '@/lib/use-runner';
-import { FUNKO_EMPTY } from '@/lib/fields';
+import { FUNKO_EMPTY, FUNKO_TYPES } from '@/lib/fields';
 import { canvasToJpeg, fileToJpeg } from '@/lib/photo';
 
 const input = 'w-full text-base px-3 py-3 mt-1 border font-mono bg-background';
@@ -189,7 +189,7 @@ export function FunkoScanner({ onResult, formOpen, onClose }) {
       note = `Could not check your records (${e.message}). Fill it in by hand.`;
     }
     onResult({
-      fields: { ...FUNKO_EMPTY, barcode: code, ...(rec ? { name: rec.name, genre: rec.genre, paidFor: rec.paidFor, price: rec.price } : {}) },
+      fields: { ...FUNKO_EMPTY, barcode: code, ...(rec ? { name: rec.name, genre: rec.genre, paidFor: rec.paidFor, price: rec.price, funkoType: rec.funkoType || FUNKO_TYPES[0] } : {}) },
       method,
       photo: photo || '',
       note,
@@ -270,6 +270,11 @@ export function FunkoReview({ state, setState, onSaved }) {
           </label>
           <label className="block text-sm text-muted-foreground">Funko name
             <input className={input} value={fields.name} onChange={set('name')} required placeholder="Mr. Meeseeks B&N excl." />
+          </label>
+          <label className="block text-sm text-muted-foreground">Type
+            <select className={input} value={fields.funkoType || FUNKO_TYPES[0]} onChange={set('funkoType')}>
+              {FUNKO_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
+            </select>
           </label>
           <label className="block text-sm text-muted-foreground">Genre
             <input className={input} value={fields.genre} onChange={set('genre')} placeholder="Marvel, TV, Anime…" />

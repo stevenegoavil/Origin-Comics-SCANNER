@@ -2,6 +2,8 @@
 // The first six columns follow the customer's Comics Inventory sheet (Title, Signed by, Payed for,
 // Price, Stock, Notes) so rows paste straight into his file. To add a field: add it here and in
 // frontend/src/lib/fields.js.
+// The last column, ID, is the row's reference number: its photos are photos/<ID>.jpg (barcode) and
+// photos/<ID>-cover.jpg (cover, or the whole Pop), so exports and photos can be matched later (e.g. in SQL).
 const isYes = (v) => v === true || /^(true|yes)$/i.test(String(v));
 
 const COLUMNS = [
@@ -28,6 +30,7 @@ const COLUMNS = [
   ['addOn', 'Add-on'],
   ['scanMethod', 'Scan Method'],
   ['gcdId', 'GCD ID'],
+  ['id', 'ID'],
 ];
 
 // barcode-photo: photo of the barcode. barcode-live: live camera. barcode-typed: number typed in.
@@ -46,15 +49,20 @@ const FUNKO_COLUMNS = [
   ['price', 'Price ($)'],
   ['stock', 'Stock'],
   ['notes', 'Notes'],
+  ['funkoType', 'Type'],
   ['scannedAt', 'Date Added'],
   ['barcode', 'Barcode'],
   ['scanMethod', 'Scan Method'],
+  ['id', 'ID'],
 ];
+// Sizes and kinds the shop carries. The first is the default. Keep in step with FUNKO_TYPES in frontend/src/lib/fields.js.
+const FUNKO_TYPES = ['Regular', '6" Super Sized', '10" Jumbo', '18" Jumbo', 'Deluxe', '2-pack', '3-pack', '4-pack', 'Pop Rides', 'Pop Town', 'Pop Moment', 'Minis'];
 const FUNKO_METHODS = ['barcode-photo', 'barcode-live', 'barcode-typed', 'manual'];
 
 function normalizeFunko(d) {
   const out = { ...d, type: 'funko', barcode: String(d.barcode || '').replace(/\D/g, '') };
   if (out.stock == null || out.stock === '') out.stock = '1';
+  if (!out.funkoType) out.funkoType = FUNKO_TYPES[0]; // rows saved before Type existed count as Regular
   return out;
 }
 
@@ -95,4 +103,4 @@ const toRow = (d) => {
   return COLUMNS.map(([k]) => (FLAGS.includes(k) ? (n[k] ? 'TRUE' : 'FALSE') : n[k] == null ? '' : String(n[k])));
 };
 
-module.exports = { COLUMNS, SCAN_METHODS, toRow, normalize, splitBarcode, FUNKO_COLUMNS, FUNKO_METHODS, toFunkoRow };
+module.exports = { COLUMNS, SCAN_METHODS, toRow, normalize, splitBarcode, FUNKO_COLUMNS, FUNKO_METHODS, FUNKO_TYPES, toFunkoRow };

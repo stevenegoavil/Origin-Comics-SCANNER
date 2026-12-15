@@ -54,7 +54,7 @@ const srv = http.createServer(app).listen(0, async () => {
     assert(last.includes('"Marvel ""Comics"""'));
     assert(last.includes(',TRUE,TRUE,CGC,9.8,TRUE,'));
     assert(last.includes(',759606081967,00111,manual,')); // 17-digit scan split into barcode + add-on; scan method next to barcode
-    assert(last.endsWith(',manual,'));
+    assert(/,manual,,[0-9a-f-]{36}$/.test(last)); // empty GCD ID, then the row's reference ID last
     r = await call('POST', '/api/save', { series: 'X-Men', issue: '2', scanMethod: 'barcode-live', barcode: '759606081967', addOn: '00211' });
     lines = fs.readFileSync(csvFile, 'utf8').replace(/\r\n$/, '').split('\r\n');
     assert.strictEqual(lines.length, before + 1);
@@ -133,14 +133,17 @@ const srv = http.createServer(app).listen(0, async () => {
     assert.strictEqual(r.status, 400); // a name is required
     r = await call('POST', '/api/save/funko', { name: 'X', scanMethod: 'ocr' });
     assert.strictEqual(r.status, 400); // not a Funko scan method
+    r = await call('POST', '/api/save/funko', { name: 'X', scanMethod: 'manual', funkoType: 'Giant' });
+    assert.strictEqual(r.status, 400); // not one of the listed types
     r = await call('GET', '/api/lookup/funko/889698475785');
     assert.strictEqual(r.body.count, 1); assert.strictEqual(r.body.record.name, 'Rock Lee'); assert.strictEqual(r.body.record.price, '20');
+    assert.strictEqual(r.body.record.funkoType, 'Regular'); // no type chosen counts as Regular
     r = await call('GET', '/api/lookup/funko/889698999999');
     assert.strictEqual(r.body.count, 0); assert.strictEqual(r.body.record, null);
     assert.strictEqual((await call('GET', '/api/scans')).body.scans.find((x) => x.type === 'funko').barcode, '0889698475785');
     {
       const t = fs.readFileSync(csvFile, 'utf8');
-      const head = '\r\n\r\nFunko Name,Genre,Payed for ($),Price ($),Stock,Notes,Date Added,Barcode,Scan Method\r\n';
+      const head = '\r\n\r\nFunko Name,Genre,Payed for ($),Price ($),Stock,Notes,Type,Date Added,Barcode,Scan Method,ID\r\n';
       assert(t.indexOf(head) > 0);
       assert(t.indexOf('Rock Lee,Anime,12,20,1,') > t.indexOf(head));
     }

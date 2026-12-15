@@ -9,7 +9,9 @@ export const EMPTY = {
 
 // The fields of one Funko row. Keep in step with FUNKO_COLUMNS in backend/src/columns.js.
 // The barcode is stored exactly as read from the box.
-export const FUNKO_EMPTY = { name: '', genre: '', barcode: '', paidFor: '', price: '', stock: '1', notes: '' };
+// Sizes and kinds the shop carries; the first is the default. Keep in step with FUNKO_TYPES in backend/src/columns.js.
+export const FUNKO_TYPES = ['Regular', '6" Super Sized', '10" Jumbo', '18" Jumbo', 'Deluxe', '2-pack', '3-pack', '4-pack', 'Pop Rides', 'Pop Town', 'Pop Moment', 'Minis'];
+export const FUNKO_EMPTY = { name: '', genre: '', barcode: '', paidFor: '', price: '', stock: '1', notes: '', funkoType: FUNKO_TYPES[0] };
 
 // How a row was entered. Older rows may say 'barcode' or 'ocr'.
 export const METHOD_LABEL = {

@@ -6,7 +6,7 @@ const gcd = require('./src/gcd');
 const barcodeDb = require('./src/barcode');
 const sheets = require('./src/sheets');
 const store = require('./src/store');
-const { COLUMNS, SCAN_METHODS, FUNKO_COLUMNS, FUNKO_METHODS, toRow, normalize } = require('./src/columns');
+const { COLUMNS, SCAN_METHODS, FUNKO_COLUMNS, FUNKO_METHODS, FUNKO_TYPES, toRow, normalize } = require('./src/columns');
 
 const app = express();
 app.use(express.json({ limit: '3mb' }));
@@ -139,7 +139,7 @@ app.get('/api/lookup/funko/:code', (req, res) => {
   res.json({
     ok: true,
     count: hits.length,
-    record: last ? { name: last.name || '', genre: last.genre || '', paidFor: last.paidFor || '', price: last.price || '' } : null,
+    record: last ? { name: last.name || '', genre: last.genre || '', paidFor: last.paidFor || '', price: last.price || '', funkoType: last.funkoType || FUNKO_TYPES[0] } : null,
   });
 });
 
@@ -149,6 +149,9 @@ app.post('/api/save/funko', wrap(async (req, res) => {
   if (!String(d.name || '').trim()) return res.status(400).json({ ok: false, error: 'name is required' });
   if (!FUNKO_METHODS.includes(d.scanMethod)) {
     return res.status(400).json({ ok: false, error: `scanMethod must be one of: ${FUNKO_METHODS.join(', ')}` });
+  }
+  if (d.funkoType && !FUNKO_TYPES.includes(d.funkoType)) {
+    return res.status(400).json({ ok: false, error: `funkoType must be one of: ${FUNKO_TYPES.join(', ')}` });
   }
   const id = require('crypto').randomUUID();
   const entry = normalize({ ...d, id });

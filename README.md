@@ -105,7 +105,7 @@ On the **Scan** page, switch the card to **Funko**. Every Pop has a barcode on t
 The barcode is saved exactly as the box says it, whatever its size or where it was sold. Then the **Review** form opens:
 
 1. If you have saved that barcode before, the name, genre, paid for and price are filled in from the last one. Check them.
-2. Fill in **Funko name** (required), **Genre**, **Price**, **Stock** (starts at 1), **Paid for** and **Notes**.
+2. Fill in **Funko name** (required), **Type** (Regular unless you change it: 6" Super Sized, 10" Jumbo, 18" Jumbo, Deluxe, 2-pack, 3-pack, 4-pack, Pop Rides, Pop Town, Pop Moment or Minis), **Genre**, **Price**, **Stock** (starts at 1), **Paid for** and **Notes**.
 3. **Take photo of the Pop** (optional) keeps a picture of the whole figure.
 4. Tap **Save**.
 
@@ -116,7 +116,7 @@ The date added and how it was entered are recorded for you. Each save is its own
 ## See what you've scanned
 
 - **History** page: a list of everything you've scanned, newest first, with your small photos and the GCD cover. Tabs: **All**, **Comics** and **Funko**. A blue title opens that comic on GCD. A **not exported** tag means it hasn't been downloaded yet. Each row has **Delete**, and the top has **Delete history**. Anything not exported yet asks you twice.
-- **Export** page: one button each for `.csv` and `.xlsx`, named `inventory-<date>`. The first columns (Title, Signed by, Payed for, Price, Stock, Notes) follow the inventory sheet. In the `.csv`, the comics come first, then a blank row, then the Funko rows under their own header (Funko Name, Genre, Payed for, Price, Stock, Notes, Date Added, Barcode, Scan Method). The `.xlsx` has a **Comics** sheet and a **Funko** sheet. Photos are not in either file. Excel shows long barcodes in a `.csv` as `8.89698E+11`; the `.xlsx` keeps them as text. After a download you can clear the history; everything is copied to the backup folder and checked first.
+- **Export** page: one button each for `.csv` and `.xlsx`, named `inventory-<date>`. The first columns (Title, Signed by, Payed for, Price, Stock, Notes) follow the inventory sheet. In the `.csv`, the comics come first, then a blank row, then the Funko rows under their own header (Funko Name, Genre, Payed for, Price, Stock, Notes, Type, Date Added, Barcode, Scan Method). The `.xlsx` has a **Comics** sheet and a **Funko** sheet. Photos are not in either file, but the last column, **ID**, is each row's reference number. Its photos in the `photos` folder are named `<ID>.jpg` (the barcode) and `<ID>-cover.jpg` (the cover, or the whole Pop), so a row and its pictures can always be matched. Excel shows long barcodes in a `.csv` as `8.89698E+11`; the `.xlsx` keeps them as text. After a download you can clear the history; everything is copied to the backup folder and checked first.
 - **Dev** page: timing for each step of a scan, every request between the phone and the computer, camera diagnostics, and the raw GCD data.
 - **Help** page: the same steps as this guide, inside the app.
 - **Dark mode / Light mode** button (top right): switches the colors.

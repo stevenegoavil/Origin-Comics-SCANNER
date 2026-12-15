@@ -55,7 +55,7 @@ function Row({ r, asking, setAsking, busy, onDelete }) {
               ? <a className="underline underline-offset-2 text-blue-500 hover:text-blue-400" href={gcdUrl(r.gcdId)} target="_blank" rel="noreferrer">{title}</a>
               : title}
           </div>
-          <div className="text-muted-foreground truncate">{(funko ? [r.genre, code] : [r.publisher, r.coverDate, code]).filter(Boolean).join(' · ')}</div>
+          <div className="text-muted-foreground truncate">{(funko ? [r.genre, r.funkoType && r.funkoType !== 'Regular' ? r.funkoType : '', code] : [r.publisher, r.coverDate, code]).filter(Boolean).join(' · ')}</div>
           <div className="text-muted-foreground truncate">
             {[METHOD_LABEL[r.scanMethod] ?? r.scanMethod, r.price && `$${r.price}`, r.stock && `x${r.stock}`, ...flags].filter(Boolean).join(' · ')}
             {!r.saved && <span className="text-destructive"> · not saved</span>}

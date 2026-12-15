@@ -59,7 +59,7 @@ export default function HelpPage() {
             Enter by hand skips the barcode. The barcode is saved exactly as the box shows it.
           </Step>
           <Step n="2" title="Review">
-            If you've saved that barcode before, the name, genre, paid for and price are filled in from the last one. Check them. Funko name is required. Stock starts at 1. Take photo of the Pop is optional and keeps a picture of the whole figure.
+            If you've saved that barcode before, the name, genre, paid for and price are filled in from the last one. Check them. Funko name is required. Type is Regular unless you change it (6&quot; Super Sized, 10&quot; Jumbo, 18&quot; Jumbo, Deluxe, 2-pack, 3-pack, 4-pack, Pop Rides, Pop Town, Pop Moment, Minis). Stock starts at 1. Take photo of the Pop is optional and keeps a picture of the whole figure.
           </Step>
           <Step n="3" title="Save">
             Each save is its own row, so scanning the same box twice makes two rows. Raise Stock instead if you have more than one.
@@ -71,7 +71,7 @@ export default function HelpPage() {
         <CardHeader><CardTitle>Where things are</CardTitle></CardHeader>
         <CardContent>
           <Step n="·" title="History">Everything you've scanned, newest first, with All, Comics and Funko tabs. A red "not saved" tag means that scan failed to write.</Step>
-          <Step n="·" title="Export">Download your list as .csv (comics, a blank row, then Funko) or .xlsx (a Comics sheet and a Funko sheet), then clear the history if you want. A backup copy is kept first. Photos are not in the files.</Step>
+          <Step n="·" title="Export">Download your list as .csv (comics, a blank row, then Funko) or .xlsx (a Comics sheet and a Funko sheet), then clear the history if you want. A backup copy is kept first. Photos are not in the files, but each row's last column, ID, matches its photo file names.</Step>
         </CardContent>
       </Card>
 
