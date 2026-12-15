@@ -56,12 +56,13 @@ async function photoData(file, maxSide) {
 
 // Reads a barcode from a photo. Tries a few sizes, since the add-on reads best at different scales.
 // Returns the first read that includes the add-on, otherwise the main code alone.
-export async function decodePhoto(file, log) {
+// A comic needs the add-on too, so it keeps trying sizes for one. A Funko has none: { addOn: false } takes the first read.
+export async function decodePhoto(file, log, { addOn = true } = {}) {
   let mainOnly = null;
   for (const side of [1600, 1100, 2200]) {
     log?.(`Reading photo at ${side}px…`);
     const p = await readCode(await photoData(file, side)).catch(() => null);
-    if (p?.addOn) return p;
+    if (p && (!addOn || p.addOn)) return p;
     mainOnly ??= p;
   }
   if (mainOnly) return mainOnly;

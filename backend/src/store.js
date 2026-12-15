@@ -7,7 +7,7 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const { COLUMNS, toRow } = require('./columns');
+const { COLUMNS, FUNKO_COLUMNS, toRow, toFunkoRow } = require('./columns');
 
 const dir = () => process.env.DATA_DIR || path.join(__dirname, '..', 'data');
 const JSONL = () => path.join(dir(), 'scans.jsonl');
@@ -16,8 +16,14 @@ const PHOTOS = () => path.join(dir(), 'photos');
 const backupDir = () => process.env.BACKUP_DIR || 'D:/ORIGIN_backfiles';
 
 const cell = (v) => (/[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v);
-const csvText = (rows) =>
-  '﻿' + [COLUMNS.map(([, h]) => cell(h)), ...rows.map((r) => toRow(r).map(cell))].map((l) => l.join(',')).join('\r\n') + '\r\n';
+// Comics first. Funko rows, when there are any, follow after one blank row under their own header.
+const csvText = (rows) => {
+  const comics = rows.filter((r) => r.type !== 'funko');
+  const funko = rows.filter((r) => r.type === 'funko');
+  const lines = [COLUMNS.map(([, h]) => cell(h)), ...comics.map((r) => toRow(r).map(cell))];
+  if (funko.length) lines.push([], FUNKO_COLUMNS.map(([, h]) => cell(h)), ...funko.map((r) => toFunkoRow(r).map(cell)));
+  return '\uFEFF' + lines.map((l) => l.join(',')).join('\r\n') + '\r\n';
+};
 
 function all() {
   if (!fs.existsSync(JSONL())) return [];

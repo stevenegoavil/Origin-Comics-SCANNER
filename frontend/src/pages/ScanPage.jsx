@@ -11,6 +11,7 @@ import { startTrace, setTrace, getTrace } from '@/lib/trace';
 import { EMPTY, withSplitBarcode } from '@/lib/fields';
 import { canvasToJpeg, fileToJpeg } from '@/lib/photo';
 import { tlReset, tlMark } from '@/lib/timing';
+import { FunkoScanner, FunkoReview } from '@/pages/FunkoScan';
 
 const input = 'w-full text-base px-3 py-3 mt-1 border font-mono bg-background';
 const NEW_TRACE = { request: null, response: null, matches: [], raws: [], picked: null, detail: null, form: null, error: null };
@@ -667,6 +668,8 @@ function AddedBanner({ added, onClose }) {
 }
 
 export default function ScanPage() {
+  const [kind, setKind] = useState('comic'); // what is being scanned: 'comic' or 'funko'
+  const [funko, setFunko] = useState(null); // the open Funko review: { fields, method, photo, note }
   const [method, setMethod] = useState('barcode');
   // A half-filled form survives switching tabs or reloading the page; it is cleared on a successful save.
   const [draft] = useState(loadDraft);
@@ -702,15 +705,45 @@ export default function ScanPage() {
     setFields(null); setPhoto(''); setCoverPhoto('');
   };
 
+  const switchKind = (k) => {
+    if (k === kind) return;
+    setKind(k); setFields(null); setPhoto(''); setCoverPhoto(''); setFunko(null);
+  };
+  const showFunko = (f) => { setAdded(null); setFunko(f); };
+  // Pressing "Enter by hand" again closes the Funko form. Ask first if something was typed.
+  const closeFunko = () => {
+    const f = funko?.fields;
+    const typed = f && ['name', 'genre', 'barcode', 'paidFor', 'price', 'notes'].some((k) => String(f[k] ?? '').trim());
+    if ((typed || funko?.photo || funko?.popPhoto) && !window.confirm('Close the form and discard what you entered?')) return;
+    setFunko(null);
+  };
+  const funkoSaved = (r, title) => { setFunko(null); setAdded({ title, backup: r.backup }); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+
   return (
     <>
       {added && <AddedBanner added={added} onClose={() => setAdded(null)} />}
       <Card>
         <CardHeader>
-          <CardTitle>Scan a comic</CardTitle>
-          <CardDescription>Barcode first, manual as the fallback.</CardDescription>
+          <CardTitle className="flex flex-wrap items-center gap-3">
+            <span role="group" aria-label="What are you scanning" className="inline-flex border">
+              {[['comic', 'Comic'], ['funko', 'Funko']].map(([k, label], i) => (
+                <button
+                  key={k}
+                  type="button"
+                  aria-pressed={kind === k}
+                  onClick={() => switchKind(k)}
+                  className={`px-4 py-1 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring ${i ? 'border-l' : ''} ${kind === k ? 'bg-foreground text-background' : 'text-muted-foreground'}`}
+                >
+                  {label}
+                </button>
+              ))}
+            </span>
+          </CardTitle>
+          <CardDescription>{kind === 'comic' ? 'Barcode first, manual as the fallback.' : 'Scan the barcode on the box, or enter it by hand.'}</CardDescription>
         </CardHeader>
         <CardContent>
+          {kind === 'funko' && <FunkoScanner onResult={showFunko} formOpen={Boolean(funko) && funko.method === 'manual'} onClose={closeFunko} />}
+          {kind === 'comic' && (
           <Tabs value={method} onValueChange={(m) => { setMethod(m); setFields(null); setPhoto(''); setCoverPhoto(''); }}>
             <TabsList variant="line">
               <TabsTrigger value="barcode">Barcode</TabsTrigger>
@@ -721,9 +754,11 @@ export default function ScanPage() {
               <ManualTab onResult={show('manual')} formOpen={Boolean(fields) && reviewMethod === 'manual'} onClose={closeForm} />
             </TabsContent>
           </Tabs>
+          )}
         </CardContent>
       </Card>
-      {fields && (
+      {kind === 'funko' && funko && <FunkoReview state={funko} setState={setFunko} onSaved={funkoSaved} />}
+      {kind === 'comic' && fields && (
         <Review method={reviewMethod} fields={fields} setFields={setFields} photo={photo} setPhoto={setPhoto} coverPhoto={coverPhoto} setCoverPhoto={setCoverPhoto} onSaved={(r, title) => { setFields(null); setPhoto(''); setCoverPhoto(''); setAdded({ title, backup: r.backup }); window.scrollTo({ top: 0, behavior: 'smooth' }); }} />
       )}
     </>

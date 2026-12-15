@@ -7,6 +7,10 @@ export const EMPTY = {
   paidFor: '', price: '', stock: '1', notes: '',
 };
 
+// The fields of one Funko row. Keep in step with FUNKO_COLUMNS in backend/src/columns.js.
+// The barcode is stored exactly as read from the box.
+export const FUNKO_EMPTY = { name: '', genre: '', barcode: '', paidFor: '', price: '', stock: '1', notes: '' };
+
 // How a row was entered. Older rows may say 'barcode' or 'ocr'.
 export const METHOD_LABEL = {
   'barcode-photo': 'barcode photo',

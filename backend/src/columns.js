@@ -36,6 +36,33 @@ const SCAN_METHODS = ['barcode-photo', 'barcode-live', 'barcode-typed', 'manual'
 
 const FLAGS = ['signed', 'graded', 'wallBook'];
 
+// Funko Pops. Same first columns as the customer's Funko tabs (Funko Name, Genre, Payed for, Price,
+// Stock, Notes). The barcode is kept exactly as read from the box (digits only, no add-on).
+// To add a field: add it here and in frontend/src/lib/fields.js (FUNKO_EMPTY).
+const FUNKO_COLUMNS = [
+  ['name', 'Funko Name'],
+  ['genre', 'Genre'],
+  ['paidFor', 'Payed for ($)'],
+  ['price', 'Price ($)'],
+  ['stock', 'Stock'],
+  ['notes', 'Notes'],
+  ['scannedAt', 'Date Added'],
+  ['barcode', 'Barcode'],
+  ['scanMethod', 'Scan Method'],
+];
+const FUNKO_METHODS = ['barcode-photo', 'barcode-live', 'barcode-typed', 'manual'];
+
+function normalizeFunko(d) {
+  const out = { ...d, type: 'funko', barcode: String(d.barcode || '').replace(/\D/g, '') };
+  if (out.stock == null || out.stock === '') out.stock = '1';
+  return out;
+}
+
+const toFunkoRow = (d) => {
+  const n = normalizeFunko(d);
+  return FUNKO_COLUMNS.map(([k]) => (n[k] == null ? '' : String(n[k])));
+};
+
 // A scan can arrive as one long number: 12/13 digit code + 5 digit add-on (or 2 digit).
 function splitBarcode(barcode, addOn) {
   const d = String(barcode || '').replace(/\D/g, '');
@@ -55,6 +82,7 @@ const titleOf = (d) => (d.series ? `${d.series}${d.issue ? ` #${d.issue}` : ''}$
 
 // Fills derived fields; safe on old rows that lack the new ones.
 function normalize(d) {
+  if (d.type === 'funko') return normalizeFunko(d);
   const out = { ...d, ...splitBarcode(d.barcode, d.addOn) };
   FLAGS.forEach((k) => { out[k] = isYes(d[k]); });
   if (out.stock == null || out.stock === '') out.stock = '1';
@@ -67,4 +95,4 @@ const toRow = (d) => {
   return COLUMNS.map(([k]) => (FLAGS.includes(k) ? (n[k] ? 'TRUE' : 'FALSE') : n[k] == null ? '' : String(n[k])));
 };
 
-module.exports = { COLUMNS, SCAN_METHODS, toRow, normalize, splitBarcode };
+module.exports = { COLUMNS, SCAN_METHODS, toRow, normalize, splitBarcode, FUNKO_COLUMNS, FUNKO_METHODS, toFunkoRow };

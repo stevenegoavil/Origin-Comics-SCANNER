@@ -32,9 +32,10 @@ function Confirm({ steps, onYes, onNo, busy }) {
 }
 
 function Row({ r, asking, setAsking, busy, onDelete }) {
-  const title = `${r.series} #${r.issue}${r.variant ? ` ${r.variant}` : ''}`;
-  const code = [r.barcode, r.addOn].filter(Boolean).join(' + ');
-  const flags = [r.signed && 'signed', r.graded && `graded${r.grade ? ` ${r.grade}` : ''}`, r.wallBook && 'wall'].filter(Boolean);
+  const funko = isFunko(r);
+  const title = funko ? r.name : `${r.series} #${r.issue}${r.variant ? ` ${r.variant}` : ''}`;
+  const code = funko ? r.barcode : [r.barcode, r.addOn].filter(Boolean).join(' + ');
+  const flags = funko ? [] : [r.signed && 'signed', r.graded && `graded${r.grade ? ` ${r.grade}` : ''}`, r.wallBook && 'wall'].filter(Boolean);
   const open = asking === r.id;
   const steps = notExported(r)
     ? [`"${title}" has not been exported yet, so it is not in any file. Delete it?`, `Last check: delete "${title}" without exporting it? A copy stays in the backup folder.`]
@@ -54,7 +55,7 @@ function Row({ r, asking, setAsking, busy, onDelete }) {
               ? <a className="underline underline-offset-2 text-blue-500 hover:text-blue-400" href={gcdUrl(r.gcdId)} target="_blank" rel="noreferrer">{title}</a>
               : title}
           </div>
-          <div className="text-muted-foreground truncate">{[r.publisher, r.coverDate, code].filter(Boolean).join(' · ')}</div>
+          <div className="text-muted-foreground truncate">{(funko ? [r.genre, code] : [r.publisher, r.coverDate, code]).filter(Boolean).join(' · ')}</div>
           <div className="text-muted-foreground truncate">
             {[METHOD_LABEL[r.scanMethod] ?? r.scanMethod, r.price && `$${r.price}`, r.stock && `x${r.stock}`, ...flags].filter(Boolean).join(' · ')}
             {!r.saved && <span className="text-destructive"> · not saved</span>}
@@ -144,7 +145,7 @@ export default function HistoryPage() {
         <TabsContent value="funko" className="pt-3">
           {funkos.length
             ? <List rows={funkos} asking={asking} setAsking={setAsking} busy={busy} onDelete={del} />
-            : <p className="text-xs text-muted-foreground">No Funko yet. Funko scanning isn't built yet.</p>}
+            : <p className="text-xs text-muted-foreground">No Funko yet.</p>}
         </TabsContent>
       </Tabs>
     </div>

@@ -126,6 +126,24 @@ const srv = http.createServer(app).listen(0, async () => {
       r = await call('GET', '/api/lookup/barcode/75960608196700112');
       assert.strictEqual(r.body.supported, true); assert.strictEqual(r.body.total, 1);
     }
+    // Funko: saved with the barcode exactly as read, found again by a 12 or 13 digit read, listed after the comics in the csv
+    r = await call('POST', '/api/save/funko', { name: 'Rock Lee', scanMethod: 'barcode-typed', barcode: '0889698475785', genre: 'Anime', price: '20', paidFor: '12' });
+    assert.strictEqual(r.status, 200); assert.strictEqual(r.body.ok, true);
+    r = await call('POST', '/api/save/funko', { scanMethod: 'manual' });
+    assert.strictEqual(r.status, 400); // a name is required
+    r = await call('POST', '/api/save/funko', { name: 'X', scanMethod: 'ocr' });
+    assert.strictEqual(r.status, 400); // not a Funko scan method
+    r = await call('GET', '/api/lookup/funko/889698475785');
+    assert.strictEqual(r.body.count, 1); assert.strictEqual(r.body.record.name, 'Rock Lee'); assert.strictEqual(r.body.record.price, '20');
+    r = await call('GET', '/api/lookup/funko/889698999999');
+    assert.strictEqual(r.body.count, 0); assert.strictEqual(r.body.record, null);
+    assert.strictEqual((await call('GET', '/api/scans')).body.scans.find((x) => x.type === 'funko').barcode, '0889698475785');
+    {
+      const t = fs.readFileSync(csvFile, 'utf8');
+      const head = '\r\n\r\nFunko Name,Genre,Payed for ($),Price ($),Stock,Notes,Date Added,Barcode,Scan Method\r\n';
+      assert(t.indexOf(head) > 0);
+      assert(t.indexOf('Rock Lee,Anime,12,20,1,') > t.indexOf(head));
+    }
     // xlsx export
     r = await call('GET', '/api/export/xlsx');
     assert.strictEqual(r.status, 200); assert(r.body.byteLength > 1000);

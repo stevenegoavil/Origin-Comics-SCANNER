@@ -6,7 +6,7 @@ const gcd = require('./src/gcd');
 const barcodeDb = require('./src/barcode');
 const sheets = require('./src/sheets');
 const store = require('./src/store');
-const { COLUMNS, SCAN_METHODS, toRow, normalize } = require('./src/columns');
+const { COLUMNS, SCAN_METHODS, FUNKO_COLUMNS, FUNKO_METHODS, toRow, normalize } = require('./src/columns');
 
 const app = express();
 app.use(express.json({ limit: '3mb' }));
@@ -126,13 +126,62 @@ app.post('/api/save', wrap(async (req, res) => {
   });
 }));
 
+// ---- Funko Pops ----
+// The barcode on the box is kept exactly as read (digits only). Funko rows always go to the notes
+// file (scans.csv), whatever SAVE_TARGET is.
+const zeroless = (s) => String(s || '').replace(/\D/g, '').replace(/^0+/, ''); // a 12 digit and a 13 digit read of one box compare equal
+
+// Saved before? Returns the last record with this barcode so the form can be filled in.
+app.get('/api/lookup/funko/:code', (req, res) => {
+  const key = zeroless(req.params.code);
+  const hits = key ? store.all().filter((r) => r.saved && r.type === 'funko' && zeroless(r.barcode) === key) : [];
+  const last = hits[hits.length - 1];
+  res.json({
+    ok: true,
+    count: hits.length,
+    record: last ? { name: last.name || '', genre: last.genre || '', paidFor: last.paidFor || '', price: last.price || '' } : null,
+  });
+});
+
+app.post('/api/save/funko', wrap(async (req, res) => {
+  const { photo, coverPhoto, ...body } = req.body || {};
+  const d = { ...body, type: 'funko', scannedAt: new Date().toISOString() };
+  if (!String(d.name || '').trim()) return res.status(400).json({ ok: false, error: 'name is required' });
+  if (!FUNKO_METHODS.includes(d.scanMethod)) {
+    return res.status(400).json({ ok: false, error: `scanMethod must be one of: ${FUNKO_METHODS.join(', ')}` });
+  }
+  const id = require('crypto').randomUUID();
+  const entry = normalize({ ...d, id });
+  try {
+    entry.photo = store.savePhoto(id, photo);
+    entry.coverPhoto = store.savePhoto(id, coverPhoto, '-cover'); // the photo of the whole Pop
+  } catch (e) {
+    entry.photo = entry.photo || '';
+    entry.coverPhoto = entry.coverPhoto || '';
+  }
+  store.add({ ...entry, saved: true });
+  try {
+    store.rebuildCsv();
+  } catch (e) {
+    store.markFailed(id);
+    return res.status(500).json({ ok: false, error: `Notes file write failed: ${e.message}. Nothing saved.` });
+  }
+  const backup = store.backupLive();
+  res.json({
+    ok: true,
+    id,
+    backup,
+    message: `Saved to notes file (scans.csv).${backup.ok ? ' Backup copy updated.' : ` Backup FAILED: ${backup.error}`}`,
+  });
+}));
+
 function savedRows() { return store.all().filter((r) => r.saved); }
 
 app.get('/api/export/csv', (_req, res) => {
   const rows = savedRows();
   if (!rows.length) return res.status(404).json({ ok: false, error: 'Nothing saved yet' });
   res.set('Content-Type', 'text/csv; charset=utf-8');
-  res.set('Content-Disposition', `attachment; filename="comics-${new Date().toISOString().slice(0, 10)}.csv"`);
+  res.set('Content-Disposition', `attachment; filename="inventory-${new Date().toISOString().slice(0, 10)}.csv"`);
   res.send(store.csvText(rows));
   store.markExported();
 });
@@ -145,12 +194,25 @@ app.get('/api/export/xlsx', wrap(async (_req, res) => {
   ws.getRow(1).font = { bold: true };
   ws.views = [{ state: 'frozen', ySplit: 1 }];
   const num = (v) => (v !== '' && v != null && Number.isFinite(Number(v)) ? Number(v) : v);
-  savedRows().forEach((r) => {
+  const saved = savedRows();
+  saved.filter((r) => r.type !== 'funko').forEach((r) => {
     const n = normalize(r);
     ws.addRow({ ...n, price: num(n.price), stock: num(n.stock), grade: num(n.grade) });
   });
+  // Funko rows get their own sheet (only once there are some)
+  const funko = saved.filter((r) => r.type === 'funko');
+  if (funko.length) {
+    const wf = wb.addWorksheet('Funko');
+    wf.columns = FUNKO_COLUMNS.map(([k, h]) => ({ header: h, key: k, width: k === 'name' ? 36 : k === 'notes' ? 30 : 16 }));
+    wf.getRow(1).font = { bold: true };
+    wf.views = [{ state: 'frozen', ySplit: 1 }];
+    funko.forEach((r) => {
+      const n = normalize(r);
+      wf.addRow({ ...n, price: num(n.price), stock: num(n.stock) });
+    });
+  }
   res.set('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-  res.set('Content-Disposition', `attachment; filename="comics-${new Date().toISOString().slice(0, 10)}.xlsx"`);
+  res.set('Content-Disposition', `attachment; filename="inventory-${new Date().toISOString().slice(0, 10)}.xlsx"`);
   await wb.xlsx.write(res);
   res.end();
   store.markExported();

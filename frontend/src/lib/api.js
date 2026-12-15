@@ -40,6 +40,11 @@ export const lookupIssueFull = (id) => req(`/issue/${encodeURIComponent(id)}/ful
 // d: the fields in lib/fields.js plus scanMethod and an optional photo (small JPEG data URL)
 export const saveComic = (d) => req('/save', { method: 'POST', body: JSON.stringify(d) });
 
+// Funko: has this barcode been saved before? { count, record: { name, genre, paidFor, price } | null }
+export const lookupFunko = (code) => req(`/lookup/funko/${encodeURIComponent(code)}`);
+// d: the fields in FUNKO_EMPTY plus scanMethod and an optional photo (small JPEG data URL)
+export const saveFunko = (d) => req('/save/funko', { method: 'POST', body: JSON.stringify(d) });
+
 // Everything confirmed so far, newest first: [{ ...fields, scanMethod, scannedAt, saved }]
 export const listScans = () => req('/scans').then((r) => r.scans);
 

@@ -11,7 +11,7 @@ async function download(kind) {
   if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `${res.status} ${res.statusText}`);
   const blob = await res.blob();
   logRequest({ method: 'GET', path: `/export/${kind}`, status: res.status, ms: Math.round(performance.now() - t0), bytesOut: 0, bytesIn: blob.size });
-  const name = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') || '')?.[1] || `comics.${kind}`;
+  const name = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') || '')?.[1] || `inventory.${kind}`;
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = name;
@@ -46,8 +46,8 @@ export default function ExportPage() {
         <CardHeader>
           <CardTitle>What's happening</CardTitle>
           <CardDescription>
-            Every Save adds the comic to this computer and updates a backup copy in <b>{backupDir || 'the backup folder'}</b>.
-            The columns start with Title, Signed by, Payed for, Price, Stock and Notes, in the same order as the inventory sheet.
+            Every Save adds the comic or Funko to this computer and updates a backup copy in <b>{backupDir || 'the backup folder'}</b>.
+            The columns start with Title, Signed by, Payed for, Price, Stock and Notes, in the same order as the inventory sheet. Funko rows come after the comics under their own header (Funko Name, Genre, Payed for, Price, Stock, Notes).
             Nothing is uploaded anywhere.
           </CardDescription>
         </CardHeader>
@@ -56,7 +56,7 @@ export default function ExportPage() {
       <Card>
         <CardHeader>
           <CardTitle>Notes file (.csv)</CardTitle>
-          <CardDescription>Everything saved so far. Opens in Excel, imports into Google Sheets.</CardDescription>
+          <CardDescription>Everything saved so far: the comics first, then a blank row and the Funko list. Opens in Excel, imports into Google Sheets.</CardDescription>
         </CardHeader>
         <CardContent>
           <Button variant="secondary" size="lg" className="w-full h-14 text-base" onClick={() => go('csv')} disabled={busy}>Download notes file (.csv)</Button>
@@ -66,7 +66,7 @@ export default function ExportPage() {
       <Card>
         <CardHeader>
           <CardTitle>Excel file (.xlsx)</CardTitle>
-          <CardDescription>The same rows as an Excel workbook, with the header row frozen and prices as numbers.</CardDescription>
+          <CardDescription>The same rows as an Excel workbook: a Comics sheet and a Funko sheet, header rows frozen and prices as numbers.</CardDescription>
         </CardHeader>
         <CardContent>
           <Button variant="secondary" size="lg" className="w-full h-14 text-base" onClick={() => go('xlsx')} disabled={busy}>Download Excel file (.xlsx)</Button>

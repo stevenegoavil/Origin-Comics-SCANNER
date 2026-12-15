@@ -15,6 +15,15 @@ Decisions from the review with the customer's old inventory sheet (`Comics Inven
 - **Dev tab** shows step timing, browser-to-backend requests, backend request timing and camera diagnostics.
 - **Later:** Funko database and barcode lookup (source not chosen); booths and the "is this a wall book?" prompt (needs a pricing API) belong to the POS stage.
 
+## Update (2026-12-15, Funko section)
+
+- **Scan page:** the card title is now `Scan  Comic | Funko`. Comic is unchanged. Funko has a barcode scan (live camera, photo, or typed digits) and "Enter by hand".
+- **Funko fields** follow the customer's Funko tabs: Funko Name, Genre, Payed for ($), Price ($), Stock, Notes; plus Date Added (automatic), Barcode and Scan Method (barcode photo, barcode scan, barcode typed, manually inputted).
+- **Barcode** is saved exactly as read (digits only, no add-on, no normalizing). When a barcode was saved before (a 12 digit and a 13 digit read of the same box count as the same), the form is filled from the last record: name, genre, paid for, price. That is the start of the owned Funko database; there is no outside Funko source.
+- **Storage:** Funko rows are in the same `scans.jsonl` with `type: "funko"`, and always go to the notes file (`scans.csv`). `POST /api/save/funko`, `GET /api/lookup/funko/:code`.
+- **History:** separate Comics and Funko tabs. **Export:** one button per format. The CSV lists the comics, then a blank row, then the Funko header and rows. The .xlsx has a Comics sheet and a Funko sheet. Download names are now `inventory-<date>`.
+- **Not done:** eBay lookup by barcode (deferred), Funko photos for hand entries, genre clean-up.
+
 ## Status as of 2026-12-08
 
 **Built:** the JavaScript backend (Node + Express) in the `backend` folder. Smoke test passes (see `backend/test/README.md`). The React frontend is in the `frontend` folder (see `frontend/README.md`).
