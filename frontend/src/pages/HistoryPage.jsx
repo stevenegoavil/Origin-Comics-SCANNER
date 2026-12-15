@@ -95,7 +95,7 @@ export default function HistoryPage() {
   const [asking, setAsking] = useState(null); // row id, or 'all'
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState(null);
-  const [tab, setTab] = useState('comics');
+  const [tab, setTab] = useState('all');
 
   const load = useCallback(() => { listScans().then(setRows).catch((e) => setError(e.message)); }, []);
   useEffect(load, [load]);
@@ -134,9 +134,13 @@ export default function HistoryPage() {
 
       <Tabs value={tab} onValueChange={(t) => { setTab(t); setAsking(null); }}>
         <TabsList variant="line">
+          <TabsTrigger value="all">All ({rows.length})</TabsTrigger>
           <TabsTrigger value="comics">Comics ({comics.length})</TabsTrigger>
           <TabsTrigger value="funko">Funko ({funkos.length})</TabsTrigger>
         </TabsList>
+        <TabsContent value="all" className="pt-3">
+          <List rows={rows} asking={asking} setAsking={setAsking} busy={busy} onDelete={del} />
+        </TabsContent>
         <TabsContent value="comics" className="pt-3">
           {comics.length
             ? <List rows={comics} asking={asking} setAsking={setAsking} busy={busy} onDelete={del} />

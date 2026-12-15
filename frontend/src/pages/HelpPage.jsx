@@ -16,11 +16,11 @@ export default function HelpPage() {
       <Card>
         <CardHeader>
           <CardTitle>How scanning works</CardTitle>
-          <CardDescription>Scan a comic, check what the app found, save it. Each save adds one row to your list.</CardDescription>
+          <CardDescription>Scan a comic or a Funko Pop, check the details, save it. Each save adds one row to your list.</CardDescription>
         </CardHeader>
         <CardContent>
           <Step n="1" title="Pick how to scan">
-            On the Scan page choose a tab: Barcode for comics with a barcode, Manual to type everything yourself. For a comic with no barcode, look it up (Google Lens works) and use Manual.
+            At the top of the Scan card, Comic | Funko picks what you are scanning (Funko is covered below). For a comic, choose a tab: Barcode for comics with a barcode, Manual to type everything yourself. For a comic with no barcode, look it up (Google Lens works) and use Manual.
           </Step>
           <Step n="2" title="Take the photo">
             Tap the big button. Your phone camera opens. Keep the barcode or cover flat, close and in focus.
@@ -49,10 +49,29 @@ export default function HelpPage() {
       </Card>
 
       <Card>
+        <CardHeader>
+          <CardTitle>Scanning a Funko Pop</CardTitle>
+          <CardDescription>Switch the Scan card to Funko. Every Pop has a barcode on the box.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Step n="1" title="Enter the barcode">
+            Use Start live camera scan (zoom, focus distance and a camera picker appear once it starts, and tapping the picture refocuses), Scan barcode (take photo), or type the digits and tap Use barcode.
+            Enter by hand skips the barcode. The barcode is saved exactly as the box shows it.
+          </Step>
+          <Step n="2" title="Review">
+            If you've saved that barcode before, the name, genre, paid for and price are filled in from the last one. Check them. Funko name is required. Stock starts at 1. Take photo of the Pop is optional and keeps a picture of the whole figure.
+          </Step>
+          <Step n="3" title="Save">
+            Each save is its own row, so scanning the same box twice makes two rows. Raise Stock instead if you have more than one.
+          </Step>
+        </CardContent>
+      </Card>
+
+      <Card>
         <CardHeader><CardTitle>Where things are</CardTitle></CardHeader>
         <CardContent>
-          <Step n="·" title="History">Everything you've scanned, newest first. A red "not saved" tag means that scan failed to write.</Step>
-          <Step n="·" title="Export">Download your list as .csv or .xlsx, then clear the history if you want. A backup copy is kept first.</Step>
+          <Step n="·" title="History">Everything you've scanned, newest first, with All, Comics and Funko tabs. A red "not saved" tag means that scan failed to write.</Step>
+          <Step n="·" title="Export">Download your list as .csv (comics, a blank row, then Funko) or .xlsx (a Comics sheet and a Funko sheet), then clear the history if you want. A backup copy is kept first. Photos are not in the files.</Step>
         </CardContent>
       </Card>
 
